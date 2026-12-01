@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Le Chameau et les Bananes</title>
+    <style>
+        :root {
+            --primary: #f39c12;
+            --primary-dark: #d68910;
+            --secondary: #2c3e50;
+            --bg: #f4f6f8;
+            --success: #27ae60;
+            --danger: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--secondary);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 { margin-top: 0; font-size: 1.6rem; text-align: center; }
+        
+        .problem-box {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            max-width: 900px;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--primary);
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 20px;
+            max-width: 1100px;
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            flex: 1;
+            min-width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* --- Barre de statut --- */
+        .status-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat {
+            background: #ecf0f1;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat span { display: block; font-size: 0.8rem; color: #7f8c8d; text-transform: uppercase; letter-spacing: 1px;}
+        .stat strong { font-size: 1.3rem; color: var(--secondary); }
+
+        /* --- Contrôles --- */
+        .control-group {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+        
+        .control-group h3 { margin: 0 0 10px 0; font-size: 1rem; color: #555; }
+
+        .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        input[type="range"] { flex: 1; }
+        input[type="number"] {
+            width: 80px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        button {
+            padding: 10px 15px;
+            font-size: 0.95rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        button:active { transform: scale(0.97); }
+        button:disabled { background: #bdc3c7 !important; cursor: not-allowed; color: white;}
+        
+        .btn-primary { background: var(--primary); color: white; width: 100%;}
+        .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+        
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-secondary:hover:not(:disabled) { background: #1a252f; }
+        
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #c0392b; }
+
+        .btn-success { background: var(--success); color: white; width: 100%;}
+        .btn-success:hover:not(:disabled) { background: #219653; }
+
+        /* --- Visuel de la route --- */
+        .road-container {
+            position: relative;
+            height: 80px;
+            background: #95a5a6;
+            border-radius: 5px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+        }
+        
+        .road-line {
+            width: 100%;
+            height: 4px;
+            background: white;
+            border-top: 4px dashed #7f8c8d;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .camel-icon {
+            position: absolute;
+            font-size: 2.5rem;
+            transition: left 0.3s ease-out;
+            transform: translateX(-50%);
+            z-index: 10;
+            top: 5px;
+        }
+
+        .cache-icon {
+            position: absolute;
+            font-size: 1.2rem;
+            transform: translateX(-50%);
+            bottom: -5px;
+            z-index: 5;
+            cursor: pointer;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        }
+        .cache-icon:hover { transform: translateX(-50%) scale(1.2); }
+
+        /* --- Tableau des caches --- */
+        .caches-list {
+            max-height: 120px;
+            overflow-y: auto;
+            background: #fdfae7;
+            border: 1px solid #f1c40f;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.9rem;
+        }
+        .caches-list ul { margin: 0; padding-left: 20px; }
+
+        /* --- Log --- */
+        .log-box {
+            height: 100px;
+            overflow-y: auto;
+            background: #2c3e50;
+            color: #ecf0f1;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.85rem;
+            font-family: monospace;
+        }
+        .log-entry { margin-bottom: 4px; }
+        .log-entry.error { color: #e74c3c; }
+        .log-entry.success { color: #2ecc71; font-weight: bold; }
+
+        #message {
+            height: 20px;
+            color: var(--danger);
+            font-weight: bold;
+            text-align: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>La deuxième énigme d'Einstein</h1>
+
+    <div class="problem-box">
+        Transporter <strong>3000 bananes</strong> sur <strong>1000 km</strong>.<br>
+        Consommation : <strong>1 banane / km</strong>. Capacité max : <strong>1000 bananes</strong>.
+    </div>
+
+    <div class="game-container">
+        
+        <!-- Panneau de gauche : Actions -->
+        <div class="panel">
+            <div class="status-bar">
+                <div class="stat">
+                    <span>Position</span>
+                    <strong><span id="distDisplay">0</span> km</strong>
+                </div>
+                <div class="stat">
+                    <span>Au départ</span>
+                    <strong id="depotDisplay">3000</strong>
+                </div>
+                <div class="stat" style="background: #fdebd0;">
+                    <span>Sur le dos</span>
+                    <strong id="loadDisplay">0</strong>
+                </div>
+            </div>
+
+            <div id="message"></div>
+
+            <!-- ÉTAPE 1 : Charger -->
+            <div class="control-group">
+                <h3>1. Charger le chameau</h3>
+                <div class="row">
+                    <input type="range" id="loadSlider" min="0" max="1000" value="0">
+                    <input type="number" id="loadInput" min="0" max="1000" value="0">
+                </div>
+                <button class="btn-secondary" id="btnLoad" style="width: 100%;">Charger ces bananes</button>
+            </div>
+
+            <!-- ÉTAPE 2 : Déplacement -->
+            <div class="control-group">
+                <h3>2. Se déplacer</h3>
+                <div class="row">
+                    <input type="number" id="moveInput" value="10" min="1" style="width: 100%;">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-primary" id="btnAdvance">Avancer ➡️</button>
+                    <button class="btn-secondary" id="btnReturn">Reculer ⬅️</button>
+                </div>
+            </div>
+
+            <!-- ÉTAPE 3 : Déposer -->
+            <div class="control-group">
+                <h3>3. Déposer des bananes (Cache)</h3>
+                <div class="row">
+                    <input type="number" id="dropInput" value="0" min="0" style="width: 100%;">
+                </div>
+                <button class="btn-secondary" id="btnDrop" style="width: 100%;">Déposer à cet endroit</button>
+            </div>
+
+            <hr style="width: 100%; border: 0; border-top: 1px solid #eee; margin: 5px 0;">
+
+            <button id="btnAuto" class="btn-success">✨ Voir la solution optimale</button>
+            <button id="btnReset" class="btn-danger">🔄 Recommencer</button>
+        </div>
+
+        <!-- Panneau de droite : Visuel et Infos -->
+        <div class="panel">
+            
+            <div class="road-container" id="road">
+                <div class="road-line"></div>
+                <div class="camel-icon" id="camel" style="left: 0%;">🐪</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #7f8c8d; margin-top:-5px;">
+                <span>Départ (0 km)</span>
+                <span>Arrivée (1000 km)</span>
+            </div>
+
+            <div class="caches-list">
+                <strong>Caches sur la route :</strong>
+                <ul id="cachesUl"><li>Aucune banane déposée.</li></ul>
+            </div>
+
+            <div class="log-box" id="logBox"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- État du jeu ---
+        const MAX_CAPACITY = 1000;
+        const TOTAL_DIST = 1000;
+        
+        let camelDist = 0;
+        let camelLoad = 0;
+        let bananasAtDepot = 3000; // Le stock principal au km 0
+        let caches = {}; // { distance: quantite }
+        let isFinished = false;
+        let autoPlayTimeout = null;
+
+        // --- Éléments HTML ---
+        const distDisplay = document.getElementById('distDisplay');
+        const depotDisplay = document.getElementById('depotDisplay');
+        const loadDisplay = document.getElementById('loadDisplay');
+        
+        const loadSlider = document.getElementById('loadSlider');
+        const loadInput = document.getElementById('loadInput');
+        const btnLoad = document.getElementById('btnLoad');
+        
+        const moveInput = document.getElementById('moveInput');
+        const btnAdvance = document.getElementById('btnAdvance');
+        const btnReturn = document.getElementById('btnReturn');
+        
+        const dropInput = document.getElementById('dropInput');
+        const btnDrop = document.getElementById('btnDrop');
+        
+        const camelIcon = document.getElementById('camel');
+        const roadContainer = document.getElementById('road');
+        const cachesUl = document.getElementById('cachesUl');
+        const logBox = document.getElementById('logBox');
+        const messageEl = document.getElementById('message');
+
+        const btnAuto = document.getElementById('btnAuto');
+        const btnReset = document.getElementById('btnReset');
+
+        // --- Initialisation ---
+        function initGame() {
+            clearTimeout(autoPlayTimeout);
+            camelDist = 0;
+            camelLoad = 0;
+            bananasAtDepot = 3000;
+            caches = {};
+            isFinished = false;
+            logBox.innerHTML = '';
+            
+            updateUI();
+            addLog("Prêt. 3000 bananes au départ.");
+            messageEl.textContent = "";
+        }
+
+        // --- Mise à jour de l'interface ---
+        function updateUI() {
+            distDisplay.textContent = camelDist;
+            depotDisplay.textContent = bananasAtDepot;
+            loadDisplay.textContent = camelLoad;
+            
+            // Mettre à jour les max des inputs
+            loadSlider.max = Math.min(MAX_CAPACITY, bananasAtDepot + camelLoad);
+            loadInput.max = loadSlider.max;
+            dropInput.max = camelLoad;
+            
+            // Position du chameau
+            let percent = (camelDist / TOTAL_DIST) * 100;
+            camelIcon.style.left = `${percent}%`;
+
+            // Afficher les caches
+            document.querySelectorAll('.cache-icon').forEach(el => el.remove());
+            let hasCaches = false;
+            cachesUl.innerHTML = '';
+            
+            for (let dist in caches) {
+                if (caches[dist] > 0) {
+                    hasCaches = true;
+                    // Icône sur la route
+                    const cacheEl = document.createElement('div');
+                    cacheEl.classList.add('cache-icon');
+                    cacheEl.textContent = '🍌';
+                    cacheEl.title = `${caches[dist]} bananes au km ${dist}`;
+                    cacheEl.style.left = `${(dist / TOTAL_DIST) * 100}%`;
+                    roadContainer.appendChild(cacheEl);
+                    
+                    // Liste textuelle
+                    const li = document.createElement('li');
+                    li.textContent = `Km ${dist} : ${caches[dist]} bananes`;
+                    cachesUl.appendChild(li);
+                }
+            }
+            if (!hasCaches) cachesUl.innerHTML = '<li>Aucune banane déposée.</li>';
+
+            // Victoire ?
+            if (camelDist === TOTAL_DIST && camelLoad > 0) {
+                winGame();
+            }
+        }
+
+        function addLog(text, type = '') {
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `> ${text}`;
+            logBox.appendChild(entry);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        function showError(msg) {
+            messageEl.textContent = msg;
+            setTimeout(() => { if(messageEl.textContent === msg) messageEl.textContent = ""; }, 3000);
+        }
+
+        // --- Actions ---
+
+        // Synchronisation Slider / Input
+        loadSlider.addEventListener('input', () => { loadInput.value = loadSlider.value; });
+        loadInput.addEventListener('input', () => { loadSlider.value = loadInput.value; });
+
+        // Charger / Décharger
+        btnLoad.addEventListener('click', () => {
+            if (isFinished) return;
+            let targetLoad = parseInt(loadInput.value);
+            if (isNaN(targetLoad) || targetLoad < 0) targetLoad = 0;
+            
+            // On remet tout au dépôt (ou au cache si on est sur un cache)
+            // Pour simplifier, si on est au km 0, on remet au stock principal.
+            // Si on est sur un cache, on remet au cache.
+            
+            if (camelDist === 0) {
+                bananasAtDepot += camelLoad;
+            } else {
+                if (!caches[camelDist]) caches[camelDist] = 0;
+                caches[camelDist] += camelLoad;
+            }
+            camelLoad = 0;
+
+            // Maintenant on charge
+            targetLoad = Math.min(targetLoad, MAX_CAPACITY);
+            
+            if (camelDist === 0) {
+                if (targetLoad > bananasAtDepot) targetLoad = bananasAtDepot;
+                bananasAtDepot -= targetLoad;
+                camelLoad = targetLoad;
+            } else {
+                let available = caches[camelDist] || 0;
+                if (targetLoad > available) targetLoad = available;
+                caches[camelDist] -= targetLoad;
+                if (caches[camelDist] === 0) delete caches[camelDist];
+                camelLoad = targetLoad;
+            }
+
+            loadInput.value = camelLoad;
+            loadSlider.value = camelLoad;
+            
+            addLog(`Chargement : ${camelLoad} bananes prêtes.`);
+            updateUI();
+        });
+
+        // Déposer
+        btnDrop.addEventListener('click', () => {
+            if (isFinished) return;
+            let val = parseInt(dropInput.value);
+            if (isNaN(val) || val <= 0) return;
+            
+            if (val > camelLoad) {
+                showError("Vous n'avez pas autant de bananes sur le dos !");
+                return;
+            }
+
+            if (!caches[camelDist]) caches[camelDist] = 0;
+            caches[camelDist] += val;
+            camelLoad -= val;
+            
+            addLog(`Dépôt de ${val} bananes au km ${camelDist}.`);
+            dropInput.value = 0;
+            updateUI();
+        });
+
+        // Avancer
+        btnAdvance.addEventListener('click', () => {
+            if (isFinished) return;
+            let km = parseInt(moveInput.value);
+            if (isNaN(km) || km < 1) return;
+
+            // Vérifier si on a assez pour le trajet
+            if (camelLoad < km) {
+                showError(`Il faut ${km} bananes pour faire ${km} km. Vous n'en avez que ${camelLoad} !`);
+                return;
+            }
+
+            if (camelDist + km > TOTAL_DIST) {
+                km = TOTAL_DIST - camelDist;
+                if (km === 0) return;
+                addLog(`Ajustement : Avance de ${km} km pour ne pas dépasser l'arrivée.`);
+            }
+
+            camelLoad -= km;
+            camelDist += km;
+            
+            addLog(`Avance de ${km} km (mange ${km} bananes). Arrivé au km ${camelDist}.`);
+            updateUI();
+        });
+
+        // Reculer
+        btnReturn.addEventListener('click', () => {
+            if (isFinished) return;
+            let km = parseInt(moveInput.value);
+            if (isNaN(km) || km < 1) return;
+
+            if (camelDist - km < 0) {
+                km = camelDist;
+                if (km === 0) return;
+            }
+
+            if (camelLoad < km) {
+                showError(`Il faut ${km} bananes pour reculer. Vous n'en avez que ${camelLoad} !`);
+                return;
+            }
+
+            camelLoad -= km;
+            camelDist -= km;
+            
+            addLog(`Recule de ${km} km (mange ${km} bananes). Arrivé au km ${camelDist}.`);
+            updateUI();
+        });
+
+        // --- Victoire ---
+        function winGame() {
+            if (isFinished) return; // Eviter double déclenchement
+            isFinished = true;
+            clearTimeout(autoPlayTimeout);
+            
+            addLog(`🎉 FÉLICITATIONS ! Vous avez livré ${camelLoad} bananes !`, 'success');
+            messageEl.style.color = "var(--success)";
+            messageEl.textContent = `Vous avez réussi avec ${camelLoad} bananes !`;
+            
+            // Désactiver les boutons
+            document.querySelectorAll('button').forEach(b => b.disabled = true);
+            document.querySelectorAll('input').forEach(i => i.disabled = true);
+        }
+
+        // --- Solution Automatique (Exécute les étapes optimales) ---
+        btnAuto.addEventListener('click', async () => {
+            initGame();
+            document.querySelectorAll('button').forEach(b => b.disabled = true);
+            document.querySelectorAll('input').forEach(i => i.disabled = true);
+            
+            const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+            addLog("--- LANCEMENT DE L'ALGORITHME OPTIMAL ---", "success");
+
+            // ÉTAPE 1 : 0 -> 200 km. Il faut déplacer 3000 bananes. Coût = 5 bananes / km.
+            // On fait 2 allers-retours + 1 aller simple.
+            addLog("Phase 1 : Transfert du stock de 0 à 200 km (5 bananes/km).");
+            
+            for (let km = 0; km < 200; km++) {
+                // Aller 1
+                camelLoad = 1000; bananasAtDepot -= 1000; updateUI(); await sleep(20);
+                camelLoad -= 1; camelDist++; updateUI(); await sleep(20);
+                // On laisse 998 au km suivant, on garde 1 pour revenir
+                if (!caches[camelDist]) caches[camelDist] = 0;
+                caches[camelDist] += 998; camelLoad = 1; updateUI(); await sleep(20);
+                // Retour
+                camelLoad -= 1; camelDist--; updateUI(); await sleep(20);
+
+                // Aller 2
+                camelLoad = 1000; bananasAtDepot -= 1000; updateUI(); await sleep(20);
+                camelLoad -= 1; camelDist++; updateUI(); await sleep(20);
+                if (!caches[camelDist]) caches[camelDist] = 0;
+                caches[camelDist] += 998; camelLoad = 1; updateUI(); await sleep(20);
+                // Retour
+                camelLoad -= 1; camelDist--; updateUI(); await sleep(20);
+
+                // Aller 3 (Dernier de la phase)
+                camelLoad = Math.min(1000, bananasAtDepot); bananasAtDepot -= camelLoad; updateUI(); await sleep(20);
+                camelLoad -= 1; camelDist++; updateUI(); await sleep(20);
+                if (!caches[camelDist]) caches[camelDist] = 0;
+                caches[camelDist] += camelLoad; camelLoad = 0; updateUI(); await sleep(20);
+
+                // On récupère le stock du cache pour le remettre dans le "dépôt" actuel (le front mobile)
+                bananasAtDepot = caches[camelDist];
+                delete caches[camelDist];
+                updateUI();
+            }
+            addLog(`Arrivé au km 200 avec ${bananasAtDepot} bananes.`);
+
+            // ÉTAPE 2 : 200 -> 533 km. Il faut déplacer ~2000 bananes. Coût = 3 bananes / km.
+            // On fait 1 aller-retour + 1 aller simple.
+            addLog("Phase 2 : Transfert de 200 à 533 km (3 bananes/km).");
+            
+            for (let i = 0; i < 333; i++) {
+                // Aller 1
+                camelLoad = Math.min(1000, bananasAtDepot); bananasAtDepot -= camelLoad; updateUI(); await sleep(20);
+                camelLoad -= 1; camelDist++; updateUI(); await sleep(20);
+                if (!caches[camelDist]) caches[camelDist] = 0;
+                caches[camelDist] += (camelLoad - 1); camelLoad = 1; updateUI(); await sleep(20);
+                // Retour
+                camelLoad -= 1; camelDist--; updateUI(); await sleep(20);
+
+                // Aller 2 (Dernier)
+                camelLoad = Math.min(1000, bananasAtDepot); bananasAtDepot -= camelLoad; updateUI(); await sleep(20);
+                camelLoad -= 1; camelDist++; updateUI(); await sleep(20);
+                if (!caches[camelDist]) caches[camelDist] = 0;
+                caches[camelDist] += camelLoad; camelLoad = 0; updateUI(); await sleep(20);
+
+                bananasAtDepot = caches[camelDist];
+                delete caches[camelDist];
+                updateUI();
+            }
+            addLog(`Arrivé au km 533 avec ${bananasAtDepot} bananes.`);
+
+            // ÉTAPE 3 : 533 -> 1000 km. Il reste ~1000 bananes. Coût = 1 banane / km.
+            addLog("Phase 3 : Voyage final de 533 à 1000 km (1 banane/km).");
+            
+            // On charge tout
+            camelLoad = bananasAtDepot;
+            bananasAtDepot = 0;
+            loadInput.value = camelLoad;
+            updateUI();
+            await sleep(500);
+
+            // On avance jusqu'à la fin
+            let remainingDist = TOTAL_DIST - camelDist;
+            while (remainingDist > 0 && camelLoad > 0) {
+                camelLoad -= 1;
+                camelDist++;
+                remainingDist--;
+                updateUI();
+                await sleep(20);
+            }
+
+            // On réactive les boutons pour la fin
+            document.querySelectorAll('button').forEach(b => b.disabled = false);
+            document.querySelectorAll('input').forEach(i => i.disabled = false);
+        });
+
+        btnReset.addEventListener('click', initGame);
+
+        // Lancer au démarrage
+        initGame();
+
+    </script>
+</body>
+</html>

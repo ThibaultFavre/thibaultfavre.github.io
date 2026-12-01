@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Le Problème des Tatamis</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        h1 {
+            font-size: 1.4rem;
+            text-align: center;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+        
+        .rules {
+            text-align: center;
+            max-width: 600px;
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+            color: #555;
+            line-height: 1.4;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .dimension-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+
+        .dimension-group select {
+            padding: 8px;
+            font-size: 15px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            background: white;
+            cursor: pointer;
+        }
+
+        .orientation-group {
+            display: flex;
+            gap: 5px;
+            margin-left: 10px;
+        }
+
+        .btn-orientation {
+            background-color: #f8f9fa;
+            border: 2px solid #ccc;
+            color: #333;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .btn-orientation svg {
+            width: 30px;
+            height: 30px;
+        }
+
+        .btn-orientation:hover { background-color: #e9ecef; }
+        .btn-orientation.active {
+            border-color: #007bff;
+            background-color: #e6f2ff;
+            box-shadow: 0 0 8px rgba(0,123,255,0.4);
+        }
+
+        button.action-btn {
+            padding: 10px 15px;
+            font-size: 15px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #007bff;
+            color: white;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        button.action-btn:hover { background-color: #0056b3; }
+        button.action-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        
+        button.danger { background-color: #dc3545; }
+        button.danger:hover { background-color: #a71d2a; }
+
+        #board-container {
+            position: relative;
+            background-color: white;
+            padding: 5px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: auto; /* Pour éviter que ça dépasse si c'est grand */
+        }
+
+        #board {
+            display: grid;
+            border: 3px solid #34495e;
+            background-color: #ecf0f1;
+            user-select: none;
+            touch-action: none;
+            /* Centrage du contenu si la grille est petite */
+            margin: 0 auto; 
+        }
+
+        .cell {
+            border: 1px dashed #bdc3c7;
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: background-color 0.1s;
+            position: relative;
+            /* Taille dynamique gérée en JS */
+        }
+
+        .cell.selecting {
+            background-color: rgba(52, 152, 219, 0.3);
+            border: 1px solid #2980b9;
+        }
+
+        .cell.filled {
+            border: none;
+            background-color: transparent;
+            z-index: 5;
+        }
+
+        .cell.filled::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border: 2px solid #2c3e50;
+            pointer-events: none;
+        }
+
+        .cell.filled[data-right]::after { border-right: none; }
+        .cell.filled[data-left]::after { border-left: none; }
+        .cell.filled[data-top]::after { border-top: none; }
+        .cell.filled[data-bottom]::after { border-bottom: none; }
+
+        .cell.error-highlight { background-color: #ff6b6b !important; z-index: 10; }
+        
+        .error-point {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background-color: black;
+            border-radius: 50%;
+            top: -7px;
+            left: -7px;
+            z-index: 20;
+            pointer-events: none;
+            box-shadow: 0 0 0 3px rgba(255,255,255,0.8);
+        }
+
+        .info-panel {
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+        }
+
+        #message {
+            height: 24px;
+            color: #e74c3c;
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>1. Le problème des Tatamis</h1>
+    
+    <div class="rules">
+        Recouvrez le sol avec des tapis de taille <strong>1x2</strong>.<br>
+        <strong>Règle :</strong> Interdit que 4 tatamis se rencontrent en un même point !
+    </div>
+
+    <div class="controls">
+        <!-- Choix des dimensions -->
+        <div class="dimension-group">
+            <label for="widthSelect">Largeur :</label>
+            <select id="widthSelect"></select>
+            <span>&times;</span>
+            <label for="heightSelect">Hauteur :</label>
+            <select id="heightSelect"></select>
+        </div>
+
+        <div class="orientation-group">
+            <button id="btnH" class="btn-orientation active" title="Horizontal (1x2)">
+                <svg viewBox="0 0 40 40">
+                    <rect x="5" y="12" width="30" height="16" fill="#a8e6cf" stroke="#2c3e50" stroke-width="2"/>
+                </svg>
+            </button>
+            <button id="btnV" class="btn-orientation" title="Vertical (2x1)">
+                <svg viewBox="0 0 40 40">
+                    <rect x="12" y="5" width="16" height="30" fill="#dcedc1" stroke="#2c3e50" stroke-width="2"/>
+                </svg>
+            </button>
+        </div>
+
+        <button id="undoBtn" class="action-btn" disabled>↩️ Annuler</button>
+        <button id="resetBtn" class="action-btn danger">🧹 Effacer</button>
+    </div>
+
+    <div id="message"></div>
+
+    <div id="board-container">
+        <div id="board"></div>
+    </div>
+
+    <div class="info-panel">
+        Tatamis posés : <span id="countDisplay">0</span> / <span id="totalDisplay">0</span>
+    </div>
+
+    <script>
+        const board = document.getElementById('board');
+        const countDisplay = document.getElementById('countDisplay');
+        const totalDisplay = document.getElementById('totalDisplay');
+        const messageEl = document.getElementById('message');
+        const widthSelect = document.getElementById('widthSelect');
+        const heightSelect = document.getElementById('heightSelect');
+        
+        const btnH = document.getElementById('btnH');
+        const btnV = document.getElementById('btnV');
+        const undoBtn = document.getElementById('undoBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        let cols = 6;
+        let rows = 5;
+        let grid = []; 
+        let currentOrientation = 'H'; 
+        let history = []; 
+        
+        const colorH = '#a8e6cf';
+        const colorV = '#dcedc1';
+
+        // Remplir les menus déroulants (1 à 10)
+        function populateSelects() {
+            for (let i = 1; i <= 10; i++) {
+                widthSelect.add(new Option(i, i));
+                heightSelect.add(new Option(i, i));
+            }
+            // Valeurs par défaut (5x6)
+            widthSelect.value = 6;
+            heightSelect.value = 5;
+        }
+
+        // Calcul de la taille des cellules pour que ça rentre à l'écran
+        function getCellSize(maxDim) {
+            const maxBoardSize = 450; // Taille max en pixels
+            return Math.floor(maxBoardSize / maxDim);
+        }
+
+        function initGame() {
+            cols = parseInt(widthSelect.value);
+            rows = parseInt(heightSelect.value);
+            
+            const cellSize = getCellSize(Math.max(cols, rows));
+            
+            board.innerHTML = '';
+            board.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+            board.style.gridTemplateRows = `repeat(${rows}, ${cellSize}px)`;
+            
+            grid = Array(rows).fill(null).map(() => Array(cols).fill(null));
+            history = [];
+            setOrientation(currentOrientation); // Conserve l'orientation actuelle
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    
+                    cell.addEventListener('mouseenter', handleHover);
+                    cell.addEventListener('click', handleClick);
+                    
+                    board.appendChild(cell);
+                }
+            }
+
+            updateUI();
+            messageEl.textContent = "";
+            checkImpossible();
+        }
+
+        // Vérifie si le rectangle a une surface impaire
+        function checkImpossible() {
+            if ((cols * rows) % 2 !== 0) {
+                showMessage(`Attention : Surface de ${cols*rows} (impaire). Il est impossible de la remplir parfaitement avec des tapis de 2 cases !`);
+            }
+        }
+
+        function setOrientation(orient) {
+            currentOrientation = orient;
+            if (orient === 'H') {
+                btnH.classList.add('active');
+                btnV.classList.remove('active');
+            } else {
+                btnV.classList.add('active');
+                btnH.classList.remove('active');
+            }
+            clearHighlights();
+        }
+
+        btnH.addEventListener('click', () => setOrientation('H'));
+        btnV.addEventListener('click', () => setOrientation('V'));
+
+        widthSelect.addEventListener('change', initGame);
+        heightSelect.addEventListener('change', initGame);
+
+        undoBtn.addEventListener('click', () => {
+            if (history.length > 0) {
+                const lastMove = history.pop();
+                lastMove.cells.forEach(cell => {
+                    grid[cell.r][cell.c] = null;
+                });
+                renderGrid();
+                updateUI();
+                messageEl.textContent = "";
+            }
+        });
+
+        resetBtn.addEventListener('click', initGame);
+
+        function handleHover(e) {
+            clearHighlights();
+            const r = parseInt(e.target.dataset.r);
+            const c = parseInt(e.target.dataset.c);
+
+            const cellsToHighlight = getCellsForPosition(r, c, currentOrientation);
+            if (cellsToHighlight) {
+                cellsToHighlight.forEach(cellData => {
+                    const el = document.querySelector(`.cell[data-r="${cellData.r}"][data-c="${cellData.c}"]`);
+                    if (el && !el.classList.contains('filled')) el.classList.add('selecting');
+                });
+            }
+        }
+
+        function handleClick(e) {
+            const r = parseInt(e.target.dataset.r);
+            const c = parseInt(e.target.dataset.c);
+            const targetCells = getCellsForPosition(r, c, currentOrientation);
+
+            if (!targetCells) return;
+
+            const isFree = targetCells.every(cell => grid[cell.r][cell.c] === null);
+            if (!isFree) {
+                showMessage("Cette case est déjà occupée !");
+                return;
+            }
+
+            // Simulation
+            const tempId = 'temp';
+            targetCells.forEach(cell => grid[cell.r][cell.c] = tempId);
+
+            const errorPoint = checkFourCorners();
+            
+            if (errorPoint) {
+                targetCells.forEach(cell => grid[cell.r][cell.c] = null);
+                showVisualError(targetCells, errorPoint);
+                return;
+            }
+
+            // Validation
+            const id = Date.now(); 
+            const color = currentOrientation === 'H' ? colorH : colorV;
+            
+            targetCells.forEach(cell => {
+                grid[cell.r][cell.c] = { id, color, type: currentOrientation };
+            });
+
+            history.push({ id: id, cells: targetCells });
+
+            messageEl.textContent = "";
+            renderGrid();
+            updateUI();
+            clearHighlights();
+        }
+
+        function getCellsForPosition(r, c, orientation) {
+            let cells = [];
+            if (orientation === 'H') {
+                if (c + 1 >= cols) return null; 
+                cells = [{r: r, c: c}, {r: r, c: c+1}];
+            } else {
+                if (r + 1 >= rows) return null;
+                cells = [{r: r, c: c}, {r: r+1, c: c}];
+            }
+            return cells;
+        }
+
+        function checkFourCorners() {
+            for (let i = 0; i <= rows; i++) {
+                for (let j = 0; j <= cols; j++) {
+                    const quadrants = [
+                        {r: i-1, c: j-1}, {r: i-1, c: j},
+                        {r: i,   c: j-1}, {r: i,   c: j}
+                    ];
+
+                    let uniqueIds = new Set();
+                    quadrants.forEach(q => {
+                        if (q.r >= 0 && q.r < rows && q.c >= 0 && q.c < cols) {
+                            if (grid[q.r][q.c] !== null) {
+                                uniqueIds.add(grid[q.r][q.c].id);
+                            }
+                        }
+                    });
+
+                    if (uniqueIds.size === 4) {
+                        return {r: i, c: j};
+                    }
+                }
+            }
+            return null;
+        }
+
+        function showVisualError(cells, point) {
+            cells.forEach(cellData => {
+                const el = document.querySelector(`.cell[data-r="${cellData.r}"][data-c="${cellData.c}"]`);
+                if (el) {
+                    el.classList.add('filled', 'error-highlight');
+                    el.style.backgroundColor = '#ff6b6b';
+                    el.style.border = '2px solid #c0392b';
+                }
+            });
+
+            const pointEl = document.createElement('div');
+            pointEl.classList.add('error-point');
+            const targetCell = document.querySelector(`.cell[data-r="${point.r}"][data-c="${point.c}"]`);
+            if (targetCell) {
+                targetCell.appendChild(pointEl);
+            }
+
+            showMessage("Interdit : 4 tatamis se rencontrent ici !");
+
+            setTimeout(() => {
+                cells.forEach(cellData => {
+                    const el = document.querySelector(`.cell[data-r="${cellData.r}"][data-c="${cellData.c}"]`);
+                    if (el) {
+                        el.classList.remove('filled', 'error-highlight');
+                        el.style.backgroundColor = '';
+                        el.style.border = '';
+                    }
+                });
+                if (pointEl.parentNode) pointEl.parentNode.removeChild(pointEl);
+            }, 2000);
+        }
+
+        function renderGrid() {
+            document.querySelectorAll('.cell').forEach(el => {
+                const r = parseInt(el.dataset.r);
+                const c = parseInt(el.dataset.c);
+                const data = grid[r][c];
+
+                if (data) {
+                    el.classList.add('filled');
+                    el.style.backgroundColor = data.color;
+                    
+                    const left = c > 0 ? grid[r][c-1] : null;
+                    const right = c < cols-1 ? grid[r][c+1] : null;
+                    const top = r > 0 ? grid[r-1][c] : null;
+                    const bottom = r < rows-1 ? grid[r+1][c] : null;
+
+                    if (left && left.id === data.id) el.setAttribute('data-left', 'true'); else el.removeAttribute('data-left');
+                    if (right && right.id === data.id) el.setAttribute('data-right', 'true'); else el.removeAttribute('data-right');
+                    if (top && top.id === data.id) el.setAttribute('data-top', 'true'); else el.removeAttribute('data-top');
+                    if (bottom && bottom.id === data.id) el.setAttribute('data-bottom', 'true'); else el.removeAttribute('data-bottom');
+
+                } else {
+                    el.classList.remove('filled');
+                    el.style.backgroundColor = '';
+                    el.removeAttribute('data-left');
+                    el.removeAttribute('data-right');
+                    el.removeAttribute('data-top');
+                    el.removeAttribute('data-bottom');
+                }
+            });
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.cell.selecting').forEach(c => c.classList.remove('selecting'));
+        }
+
+        function showMessage(msg) {
+            messageEl.textContent = msg;
+            // Si c'est le message de surface impaire, on le laisse plus longtemps
+            if (!msg.includes("impaire")) {
+                setTimeout(() => {
+                    if (messageEl.textContent === msg) messageEl.textContent = "";
+                }, 3000);
+            }
+        }
+
+        function updateUI() {
+            let count = 0;
+            let ids = new Set();
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) {
+                    if(grid[r][c] && !ids.has(grid[r][c].id)) {
+                        ids.add(grid[r][c].id);
+                        count++;
+                    }
+                }
+            }
+            countDisplay.textContent = count;
+            // Affiche la moitié de la surface (ou un point décimal si impair)
+            let total = (rows * cols) / 2;
+            totalDisplay.textContent = Number.isInteger(total) ? total : total.toFixed(1);
+            
+            undoBtn.disabled = history.length === 0;
+        }
+
+        // Initialisation
+        populateSelects();
+        initGame();
+    </script>
+</body>
+</html>

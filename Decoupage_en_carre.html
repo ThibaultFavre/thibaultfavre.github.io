@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pavage d'un carré</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            text-align: center;
+            margin-bottom: 20px;
+            max-width: 600px;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
+        button, select {
+            padding: 10px 15px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #007bff;
+            color: white;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        button.danger {
+            background-color: #dc3545;
+        }
+
+        button.danger:hover {
+            background-color: #a71d2a;
+        }
+        
+        button.active {
+            background-color: #28a745;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.3);
+        }
+
+        .game-container {
+            position: relative;
+            background-color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        /* Le grand carré conteneur */
+        #board {
+            width: 400px;
+            height: 400px;
+            display: grid;
+            border: 4px solid #333;
+            background-color: #fff;
+            user-select: none;
+            touch-action: none;
+        }
+
+        /* Les cellules individuelles */
+        .cell {
+            border: 1px solid #f0f0f0; /* Grille très légère */
+            box-sizing: border-box;
+            cursor: crosshair;
+        }
+
+        /* Effet de survol pendant la sélection */
+        .cell.selecting {
+            background-color: rgba(0, 123, 255, 0.3);
+            border: 1px dashed #007bff;
+            z-index: 10;
+        }
+
+        /* Style des carrés validés */
+        .cell.filled {
+            /* La couleur de fond est injectée via JS */
+            border: 2px solid #2c3e50; /* Bordure noire épaisse pour séparer */
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.3); /* Petit effet de relief */
+            position: relative;
+            z-index: 5; /* Pour que la bordure passe au-dessus de la grille */
+        }
+
+        .info-panel {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #666;
+            text-align: center;
+            max-width: 400px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Partager un carré en n carrés</h1>
+
+    <div class="controls">
+        <label>Grille : 
+            <select id="gridSize">
+                <option value="4">4 x 4</option>
+                <option value="6">6 x 6</option>
+                <option value="8" selected>8 x 8</option>
+                <option value="10">10 x 10</option>
+                <option value="12">12 x 12</option>
+                <option value="16">16 x 16</option>
+            </select>
+        </label>
+        <button id="modeDraw" class="active">✏️ Dessiner</button>
+        <button id="modeErase">🧽 Gomme</button>
+        <button id="resetBtn" class="danger">🔄 Tout effacer</button>
+    </div>
+
+    <div class="game-container">
+        <div id="board"></div>
+    </div>
+
+    <div class="info-panel">
+        Nombre de carrés : <span id="countDisplay">0</span>
+    </div>
+
+    <div class="instructions">
+        Cliquez et glissez pour dessiner un carré. Les bords noirs montrent les séparations.
+    </div>
+
+    <script>
+        const board = document.getElementById('board');
+        const countDisplay = document.getElementById('countDisplay');
+        const gridSizeSelect = document.getElementById('gridSize');
+        const modeDrawBtn = document.getElementById('modeDraw');
+        const modeEraseBtn = document.getElementById('modeErase');
+        const resetBtn = document.getElementById('resetBtn');
+
+        let currentGridSize = 8;
+        let isDrawing = false;
+        let startX = -1;
+        let startY = -1;
+        let mode = 'draw';
+
+        // Générateur de couleurs pastel aléatoires pour différencier les carrés
+        function getRandomPastelColor() {
+            const hue = Math.floor(Math.random() * 360);
+            return `hsl(${hue}, 70%, 80%)`; // Couleur claire et vive
+        }
+
+        function createGrid(size) {
+            board.innerHTML = '';
+            board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            board.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+            
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+                    // On stocke une couleur unique par cellule, mais on l'appliquera au groupe
+                    cell.dataset.color = getRandomPastelColor();
+                    
+                    cell.addEventListener('mousedown', handleMouseDown);
+                    cell.addEventListener('mouseenter', handleMouseEnter);
+                    
+                    board.appendChild(cell);
+                }
+            }
+            updateCount();
+        }
+
+        function handleMouseDown(e) {
+            if (e.button !== 0) return;
+            isDrawing = true;
+            startX = parseInt(e.target.dataset.x);
+            startY = parseInt(e.target.dataset.y);
+            
+            clearSelectionHighlights();
+            
+            if (mode === 'erase') {
+                // Effacer la case et ses voisines immédiates (pour éviter les artefacts de bordure)
+                const x = startX;
+                const y = startY;
+                for(let dy = -1; dy <= 1; dy++) {
+                    for(let dx = -1; dx <= 1; dx++) {
+                        const neighbor = document.querySelector(`.cell[data-x="${x+dx}"][data-y="${y+dy}"]`);
+                        if(neighbor) {
+                            neighbor.classList.remove('filled');
+                            neighbor.style.backgroundColor = '';
+                            neighbor.style.border = '1px solid #f0f0f0'; // Reset border
+                        }
+                    }
+                }
+                isDrawing = false; 
+                updateCount();
+            } else {
+                e.target.classList.add('selecting');
+            }
+        }
+
+        function handleMouseEnter(e) {
+            if (!isDrawing || mode === 'erase') return;
+
+            const currentX = parseInt(e.target.dataset.x);
+            const currentY = parseInt(e.target.dataset.y);
+
+            // Calcul pour un carré parfait
+            const width = Math.abs(currentX - startX) + 1;
+            const height = Math.abs(currentY - startY) + 1;
+            const side = Math.min(width, height);
+            
+            const dirX = currentX >= startX ? 1 : -1;
+            const dirY = currentY >= startY ? 1 : -1;
+
+            const endX = startX + (side - 1) * dirX;
+            const endY = startY + (side - 1) * dirY;
+
+            const minX = Math.min(startX, endX);
+            const maxX = Math.max(startX, endX);
+            const minY = Math.min(startY, endY);
+            const maxY = Math.max(startY, endY);
+
+            clearSelectionHighlights();
+
+            document.querySelectorAll('.cell').forEach(cell => {
+                const cx = parseInt(cell.dataset.x);
+                const cy = parseInt(cell.dataset.y);
+
+                if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY) {
+                    if (!cell.classList.contains('filled')) {
+                        cell.classList.add('selecting');
+                    }
+                }
+            });
+        }
+
+        function handleMouseUp() {
+            if (!isDrawing || mode === 'erase') return;
+            isDrawing = false;
+
+            const selectedCells = document.querySelectorAll('.cell.selecting');
+            
+            if (selectedCells.length > 0) {
+                // On choisit une couleur basée sur la première cellule sélectionnée
+                const newColor = getRandomPastelColor();
+
+                selectedCells.forEach(cell => {
+                    cell.classList.remove('selecting');
+                    cell.classList.add('filled');
+                    // Appliquer la couleur de fond
+                    cell.style.backgroundColor = newColor;
+                    // Appliquer une bordure épaisse noire pour séparer visuellement
+                    cell.style.border = "2px solid #2c3e50"; 
+                });
+            }
+            
+            updateCount();
+        }
+
+        function clearSelectionHighlights() {
+            document.querySelectorAll('.cell.selecting').forEach(c => c.classList.remove('selecting'));
+        }
+
+        function updateCount() {
+            const cells = Array.from(document.querySelectorAll('.cell'));
+            const visited = new Set();
+            let count = 0;
+
+            cells.forEach(cell => {
+                const key = `${cell.dataset.x},${cell.dataset.y}`;
+                // On ne compte que si c'est rempli et pas encore visité
+                if (cell.classList.contains('filled') && !visited.has(key)) {
+                    count++;
+                    // Marquer tout le bloc comme visité
+                    markVisited(cell, visited);
+                }
+            });
+
+            countDisplay.textContent = count;
+        }
+
+        function markVisited(startCell, visitedSet) {
+            const queue = [startCell];
+            const size = currentGridSize;
+            
+            while(queue.length > 0) {
+                const current = queue.shift();
+                const x = parseInt(current.dataset.x);
+                const y = parseInt(current.dataset.y);
+                const key = `${x},${y}`;
+
+                if (visitedSet.has(key)) continue;
+                visitedSet.add(key);
+
+                const neighbors = [
+                    {x: x+1, y: y}, {x: x-1, y: y}, 
+                    {x: x, y: y+1}, {x: x, y: y-1}
+                ];
+
+                neighbors.forEach(n => {
+                    if (n.x >= 0 && n.x < size && n.y >= 0 && n.y < size) {
+                        const neighborCell = document.querySelector(`.cell[data-x="${n.x}"][data-y="${n.y}"]`);
+                        if (neighborCell && neighborCell.classList.contains('filled')) {
+                            queue.push(neighborCell);
+                        }
+                    }
+                });
+            }
+        }
+
+        document.addEventListener('mouseup', handleMouseUp);
+
+        modeDrawBtn.addEventListener('click', () => {
+            mode = 'draw';
+            modeDrawBtn.classList.add('active');
+            modeEraseBtn.classList.remove('active');
+        });
+
+        modeEraseBtn.addEventListener('click', () => {
+            mode = 'erase';
+            modeEraseBtn.classList.add('active');
+            modeDrawBtn.classList.remove('active');
+        });
+
+        resetBtn.addEventListener('click', () => {
+            createGrid(currentGridSize);
+        });
+
+        gridSizeSelect.addEventListener('change', (e) => {
+            currentGridSize = parseInt(e.target.value);
+            createGrid(currentGridSize);
+        });
+
+        createGrid(currentGridSize);
+    </script>
+</body>
+</html>

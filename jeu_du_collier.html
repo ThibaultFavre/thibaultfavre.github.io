@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Découpage de collier — jeu interactif</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    background: radial-gradient(circle at 50% 0%, #fdf6ee, #f4e8dc 70%);
+    color: #2e241f;
+    line-height: 1.6;
+    padding: 2rem 1rem 4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 1000px;
+    width: 100%;
+    background: #fffdf9;
+    border-radius: 2rem;
+    box-shadow: 0 25px 50px -20px rgba(60, 35, 20, 0.35);
+    padding: 2.5rem 2rem;
+    border: 1px solid #e6d8cc;
+  }
+
+  h1 {
+    font-size: 2.2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #3b2b20;
+    border-left: 6px solid #b33e3e;
+    padding-left: 1rem;
+    margin-bottom: 0.5rem;
+    font-family: 'Georgia', serif;
+  }
+
+  .subtitle {
+    color: #8a6a55;
+    font-style: italic;
+    margin-bottom: 1.5rem;
+    padding-left: 1.2rem;
+    font-size: 1.05rem;
+  }
+
+  .panel {
+    background: #f7efe8;
+    border: 1px solid #e2d2c4;
+    border-radius: 1.2rem;
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+
+  .panel label {
+    font-weight: 600;
+    color: #5a3e2e;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  input[type="range"] { width: 160px; accent-color: #b33e3e; cursor: pointer; }
+
+  .val {
+    font-weight: 700;
+    color: #b33e3e;
+    min-width: 2ch;
+    display: inline-block;
+    text-align: center;
+  }
+
+  .btn {
+    background: #fff2e9;
+    border: 1px solid #c9aa94;
+    padding: 0.55rem 1.3rem;
+    border-radius: 40px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #3b2b20;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    font-family: inherit;
+  }
+  .btn:hover { background: #e8d6c8; border-color: #a5856e; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary {
+    background: linear-gradient(180deg, #c94a4a, #a83030);
+    color: #fff8f3;
+    border-color: #8f2626;
+  }
+  .btn-primary:hover { background: linear-gradient(180deg, #d85a5a, #b83a3a); }
+
+  .collier-zone {
+    background: linear-gradient(180deg, #fbf6f1, #f3e9e0);
+    border: 2px dashed #d6c0ae;
+    border-radius: 1.5rem;
+    padding: 2rem 1rem 1.2rem;
+    margin-bottom: 1.5rem;
+    overflow-x: auto;
+  }
+
+  .collier-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 80px;
+    padding: 0.5rem;
+  }
+
+  .perle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: inset -4px -4px 8px rgba(0,0,0,0.18), inset 3px 3px 8px rgba(255,255,255,0.75), 0 2px 4px rgba(0,0,0,0.15);
+    border: 2px solid #3d2b20;
+    position: relative;
+    z-index: 2;
+    transition: box-shadow 0.2s;
+  }
+  .perle.rubis  { background: radial-gradient(circle at 35% 30%, #ff7b7b, #c00 55%, #7a0000); }
+  .perle.saphir { background: radial-gradient(circle at 35% 30%, #8be0ff, #1a7fc4 55%, #063a63); }
+
+  .fil {
+    width: 34px;
+    height: 44px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fil::before {
+    content: "";
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(180deg, #e2c88f, #b8955a);
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .fil:hover::before { background: linear-gradient(180deg, #f3a4a4, #d96565); height: 6px; }
+
+  .fil.coupe::after {
+    content: "✂";
+    position: absolute;
+    font-size: 1.6rem;
+    color: #d43b3b;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) rotate(180deg);
+    z-index: 5;
+    text-shadow: 0 0 6px #fff, 0 0 2px #fff;
+    animation: pop 0.25s ease;
+  }
+  .fil.coupe::before { background: transparent !important; height: 0 !important; }
+
+  @keyframes pop {
+    0%   { transform: translate(-50%, -50%) rotate(180deg) scale(0.3); opacity: 0; }
+    70%  { transform: translate(-50%, -50%) rotate(180deg) scale(1.2); }
+    100% { transform: translate(-50%, -50%) rotate(180deg) scale(1); opacity: 1; }
+  }
+
+  .fermoir { font-size: 1.4rem; color: #a5856e; margin: 0 6px; flex-shrink: 0; z-index: 2; }
+
+  .troncon-A { box-shadow: inset -4px -4px 8px rgba(0,0,0,0.18), inset 3px 3px 8px rgba(255,255,255,0.75), 0 0 0 4px rgba(255,140,0,0.55), 0 2px 4px rgba(0,0,0,0.15) !important; }
+  .troncon-B { box-shadow: inset -4px -4px 8px rgba(0,0,0,0.18), inset 3px 3px 8px rgba(255,255,255,0.75), 0 0 0 4px rgba(0,150,160,0.55), 0 2px 4px rgba(0,0,0,0.15) !important; }
+
+  .results {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+  }
+  @media (max-width: 640px) {
+    .results { grid-template-columns: 1fr; }
+    .perle { width: 34px; height: 34px; }
+    .fil { width: 26px; height: 34px; }
+    .fil::before { height: 3px; }
+    h1 { font-size: 1.6rem; }
+  }
+
+  .joueur-card {
+    border-radius: 1.2rem;
+    padding: 1rem 1.2rem;
+    border: 2px solid transparent;
+    transition: all 0.25s;
+    background: #faf5f0;
+  }
+  .joueur-card.A { border-color: rgba(255,140,0,0.5); }
+  .joueur-card.B { border-color: rgba(0,150,160,0.5); }
+  .joueur-card.ok { background: #eaf7ea; border-color: #3f9d4e !important; box-shadow: 0 0 0 3px rgba(63,157,78,0.2); }
+  .joueur-card.ko { background: #fdeceb; border-color: #cf3b3b !important; }
+
+  .joueur-title { font-weight: 700; font-size: 1.05rem; margin-bottom: 0.5rem; color: #3b2b20; }
+
+  .badge { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 600; margin-right: 1rem; }
+
+  .mini-perle { width: 16px; height: 16px; border-radius: 50%; display: inline-block; border: 1.5px solid #3d2b20; }
+  .mini-perle.rubis  { background: radial-gradient(circle at 35% 30%, #ff7b7b, #c00 60%, #7a0000); }
+  .mini-perle.saphir { background: radial-gradient(circle at 35% 30%, #8be0ff, #1a7fc4 60%, #063a63); }
+
+  .status-line { margin-top: 0.6rem; font-weight: 700; font-size: 0.95rem; }
+  .status-ok { color: #2f8a3d; }
+  .status-ko { color: #c0342f; }
+
+  .message {
+    border-radius: 1rem;
+    padding: 1rem 1.5rem;
+    font-weight: 600;
+    text-align: center;
+    font-size: 1.05rem;
+    margin-bottom: 1.2rem;
+    border: 2px solid transparent;
+    transition: all 0.3s;
+  }
+  .message.neutral { background: #f3ece5; color: #6b5040; border-color: #dcc9b8; }
+  .message.win     { background: #e3f6e6; color: #226b30; border-color: #7dc98a; box-shadow: 0 0 0 4px rgba(125,201,138,0.15); }
+  .message.lose    { background: #fdeceb; color: #a02a26; border-color: #f0a09c; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: center; margin-top: 1rem; }
+
+  .legend { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; font-size: 0.88rem; color: #7a5a48; margin-top: 0.8rem; }
+  .legend span { display: flex; align-items: center; gap: 0.4rem; }
+
+  .hint { text-align: center; font-size: 0.88rem; color: #8a6a55; margin-top: 0.5rem; font-style: italic; }
+
+  .counter {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    background: #fff2e9; border: 1px solid #dcc9b8;
+    padding: 0.35rem 0.9rem; border-radius: 30px;
+    font-weight: 600; color: #5a3e2e; font-size: 0.95rem;
+  }
+  .counter b { color: #b33e3e; font-size: 1.1rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Découpage de collier</h1>
+  <p class="subtitle">Générez un collier, placez des coupes sur le fil d'or, et partagez équitablement rubis et saphirs entre les deux cambrioleurs.</p>
+
+  <div class="panel">
+    <label>
+      Perles totales
+      <input type="range" id="nbPerles" min="4" max="24" step="4" value="12">
+      <span class="val" id="nbPerlesVal">12</span>
+    </label>
+    <label><input type="checkbox" id="symetrique"> collier symétrique</label>
+    <button class="btn btn-primary" id="genererBtn">🎲 Générer un collier</button>
+    <button class="btn" id="resetCoupesBtn">↺ Effacer les coupes</button>
+  </div>
+
+  <div class="message neutral" id="message">
+    Cliquez sur les <b>fils dorés</b> entre les perles pour y placer une coupe ✂
+  </div>
+
+  <div class="collier-zone">
+    <div class="collier-wrap" id="collierWrap"></div>
+    <div class="hint">💡 Cliquez sur un fil pour couper / découper &nbsp;·&nbsp; Le partage doit donner à chaque joueur autant de rubis que de saphirs.</div>
+  </div>
+
+  <div class="results">
+    <div class="joueur-card A" id="cardA">
+      <div class="joueur-title">🧢 Cambrioleur&nbsp;A</div>
+      <div>
+        <span class="badge"><span class="mini-perle rubis"></span> <span id="aRubis">0</span></span>
+        <span class="badge"><span class="mini-perle saphir"></span> <span id="aSaphir">0</span></span>
+      </div>
+      <div class="status-line" id="statusA"></div>
+    </div>
+    <div class="joueur-card B" id="cardB">
+      <div class="joueur-title">🧢 Cambrioleur&nbsp;B</div>
+      <div>
+        <span class="badge"><span class="mini-perle rubis"></span> <span id="bRubis">0</span></span>
+        <span class="badge"><span class="mini-perle saphir"></span> <span id="bSaphir">0</span></span>
+      </div>
+      <div class="status-line" id="statusB"></div>
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:center; gap:1rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+    <span class="counter">Coupes : <b id="nbCoupes">0</b></span>
+    <span class="counter">Optimal : <b id="optimalCoupes">–</b></span>
+  </div>
+
+  <div class="legend">
+    <span><span class="mini-perle rubis"></span> rubis</span>
+    <span><span class="mini-perle saphir"></span> saphir</span>
+    <span>✂ coupe</span>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="autoSolveBtn">✨ Montrer une solution minimale</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ---------- État ----------
+  let perles = [];            // 'R' ou 'S'
+  let coupes = [];            // booléens, longueur perles.length - 1
+  let optimalCoupes = null;   // nombre minimal de coupes
+  let solutionCombo = null;   // tableau des positions de coupes optimales
+
+  // ---------- Éléments ----------
+  const wrap = document.getElementById('collierWrap');
+  const messageEl = document.getElementById('message');
+  const nbPerlesInput = document.getElementById('nbPerles');
+  const nbPerlesVal = document.getElementById('nbPerlesVal');
+  const symetriqueChk = document.getElementById('symetrique');
+  const cardA = document.getElementById('cardA');
+  const cardB = document.getElementById('cardB');
+  const statusA = document.getElementById('statusA');
+  const statusB = document.getElementById('statusB');
+  const aRubisEl = document.getElementById('aRubis');
+  const aSaphirEl = document.getElementById('aSaphir');
+  const bRubisEl = document.getElementById('bRubis');
+  const bSaphirEl = document.getElementById('bSaphir');
+  const nbCoupesEl = document.getElementById('nbCoupes');
+  const optimalCoupesEl = document.getElementById('optimalCoupes');
+
+  nbPerlesInput.addEventListener('input', () => {
+    nbPerlesVal.textContent = nbPerlesInput.value;
+  });
+
+  // ---------- Génération ----------
+  function genererCollier() {
+    const n = parseInt(nbPerlesInput.value, 10);
+    // Nombre multiple de 4 pour garantir un partage possible
+    const nEff = Math.max(4, Math.round(n / 4) * 4);
+
+    if (symetriqueChk.checked) {
+      const moitie = nEff / 2;
+      const demi = [];
+      // Nombre pair de rubis dans la moitié pour que le total soit pair
+      const nbRubisDemi = Math.floor(Math.random() * (Math.floor(moitie / 2) + 1)) * 2;
+      for (let i = 0; i < moitie; i++) demi.push('S');
+      // Placer nbRubisDemi rubis aléatoirement
+      const positions = [...Array(moitie).keys()];
+      for (let i = positions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [positions[i], positions[j]] = [positions[j], positions[i]];
+      }
+      for (let i = 0; i < nbRubisDemi; i++) demi[positions[i]] = 'R';
+      perles = demi.concat([...demi].reverse());
+    } else {
+      // Nombre pair de rubis (et donc de saphirs)
+      const nbRubis = Math.floor(Math.random() * (nEff / 2 + 1)) * 2;
+      perles = Array(nEff).fill('S');
+      const idx = [...Array(nEff).keys()];
+      for (let i = idx.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [idx[i], idx[j]] = [idx[j], idx[i]];
+      }
+      for (let i = 0; i < nbRubis; i++) perles[idx[i]] = 'R';
+    }
+
+    coupes = new Array(perles.length - 1).fill(false);
+    calculerOptimal();
+    render();
+    messageEl.className = 'message neutral';
+    messageEl.innerHTML = 'Cliquez sur les <b>fils dorés</b> pour placer des coupes ✂';
+  }
+
+  // ---------- Recherche du minimum de coupes ----------
+  // Un ensemble de coupes découpe le collier en tronçons contigus.
+  // Il faut pouvoir répartir ces tronçons en 2 groupes de (R/2, S/2).
+  function calculerOptimal() {
+    const n = perles.length;
+    let totR = 0, totS = 0;
+    for (const p of perles) { if (p === 'R') totR++; else totS++; }
+    if (totR % 2 !== 0 || totS % 2 !== 0) { optimalCoupes = null; solutionCombo = null; return; }
+    const targetR = totR / 2, targetS = totS / 2;
+
+    for (let k = 1; k <= n - 1; k++) {
+      const combos = combinaisons(n - 1, k);
+      for (const combo of combos) {
+        const troncons = decouperSelon(combo, n);
+        if (partitionPossible(troncons, targetR, targetS)) {
+          optimalCoupes = k;
+          solutionCombo = combo;
+          return;
+        }
+      }
+    }
+    optimalCoupes = null;
+    solutionCombo = null;
+  }
+
+  // Découpe [0..n-1] selon les positions de coupes (coupe i = entre i et i+1)
+  function decouperSelon(combo, n) {
+    const troncons = [];
+    let start = 0;
+    const sorted = [...combo].sort((a, b) => a - b);
+    for (const c of sorted) {
+      troncons.push([start, c]);
+      start = c + 1;
+    }
+    troncons.push([start, n - 1]);
+    return troncons;
+  }
+
+  function combinaisons(n, k) {
+    const res = [];
+    const cur = [];
+    function rec(start) {
+      if (cur.length === k) { res.push([...cur]); return; }
+      for (let i = start; i < n; i++) {
+        if (n - i - 1 < k - cur.length - 1) break;
+        cur.push(i);
+        rec(i + 1);
+        cur.pop();
+      }
+    }
+    rec(0);
+    return res;
+  }
+
+  function partitionPossible(troncons, targetR, targetS) {
+    const sommes = troncons.map(([a, b]) => {
+      let r = 0, s = 0;
+      for (let i = a; i <= b; i++) { if (perles[i] === 'R') r++; else s++; }
+      return { r, s };
+    });
+    let dp = new Set(['0,0']);
+    for (const { r, s } of sommes) {
+      const next = new Set(dp);
+      for (const state of dp) {
+        const [cr, cs] = state.split(',').map(Number);
+        const nr = cr + r, ns = cs + s;
+        if (nr <= targetR && ns <= targetS) next.add(nr + ',' + ns);
+      }
+      dp = next;
+    }
+    return dp.has(targetR + ',' + targetS);
+  }
+
+  // ---------- Rendu ----------
+  function render() {
+    wrap.innerHTML = '';
+
+    const fg = document.createElement('span');
+    fg.className = 'fermoir';
+    fg.textContent = '⚭';
+    wrap.appendChild(fg);
+
+    const assign = attribuerGroupes();
+
+    for (let i = 0; i < perles.length; i++) {
+      const p = document.createElement('span');
+      p.className = 'perle ' + (perles[i] === 'R' ? 'rubis' : 'saphir');
+      if (assign[i] === 'A') p.classList.add('troncon-A');
+      else if (assign[i] === 'B') p.classList.add('troncon-B');
+      wrap.appendChild(p);
+
+      if (i < perles.length - 1) {
+        const fil = document.createElement('span');
+        fil.className = 'fil' + (coupes[i] ? ' coupe' : '');
+        fil.title = coupes[i] ? 'Retirer la coupe' : 'Couper ici';
+        fil.addEventListener('click', () => { coupes[i] = !coupes[i]; render(); });
+        wrap.appendChild(fil);
+      }
+    }
+
+    const fd = document.createElement('span');
+    fd.className = 'fermoir';
+    fd.textContent = '⚭';
+    wrap.appendChild(fd);
+
+    updateResults();
+  }
+
+  // Attribution des perles aux groupes A/B pour colorer les tronçons
+  function attribuerGroupes() {
+    const n = perles.length;
+    const assign = new Array(n).fill(null);
+    const troncons = decouperSelon(
+      coupes.map((c, i) => c ? i : -1).filter(i => i >= 0),
+      n
+    );
+    const sommes = troncons.map(([a, b]) => {
+      let r = 0, s = 0;
+      for (let i = a; i <= b; i++) { if (perles[i] === 'R') r++; else s++; }
+      return { r, s, a, b };
+    });
+    const totR = sommes.reduce((acc, o) => acc + o.r, 0);
+    const totS = sommes.reduce((acc, o) => acc + o.s, 0);
+    const targetR = totR / 2, targetS = totS / 2;
+
+    // Chercher un sous-ensemble de tronçons formant (targetR, targetS)
+    const m = sommes.length;
+    let found = null;
+    if (totR % 2 === 0 && totS % 2 === 0 && m <= 22) {
+      const seen = new Set();
+      const queue = [{ idx: 0, r: 0, s: 0, used: [] }];
+      while (queue.length) {
+        const { idx, r, s, used } = queue.shift();
+        if (r === targetR && s === targetS) { found = used; break; }
+        if (idx >= m || r > targetR || s > targetS) continue;
+        const key = idx + ',' + r + ',' + s;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        queue.push({ idx: idx + 1, r, s, used });
+        const nr = r + sommes[idx].r, ns = s + sommes[idx].s;
+        if (nr <= targetR && ns <= targetS) {
+          queue.push({ idx: idx + 1, r: nr, s: ns, used: [...used, idx] });
+        }
+      }
+    }
+
+    if (found) {
+      for (let ti = 0; ti < m; ti++) {
+        const grp = found.includes(ti) ? 'A' : 'B';
+        for (let i = sommes[ti].a; i <= sommes[ti].b; i++) assign[i] = grp;
+      }
+    } else {
+      // Affichage par défaut : alternance des tronçons
+      for (let ti = 0; ti < m; ti++) {
+        const grp = ti % 2 === 0 ? 'A' : 'B';
+        for (let i = sommes[ti].a; i <= sommes[ti].b; i++) assign[i] = grp;
+      }
+    }
+    return assign;
+  }
+
+  // ---------- Mise à jour des résultats ----------
+  function updateResults() {
+    const n = perles.length;
+    nbCoupesEl.textContent = coupes.filter(Boolean).length;
+    optimalCoupesEl.textContent = optimalCoupes !== null ? optimalCoupes : '–';
+
+    const combo = coupes.map((c, i) => c ? i : -1).filter(i => i >= 0);
+    const troncons = decouperSelon(combo, n);
+    const sommes = troncons.map(([a, b]) => {
+      let r = 0, s = 0;
+      for (let i = a; i <= b; i++) { if (perles[i] === 'R') r++; else s++; }
+      return { r, s, a, b };
+    });
+    const totR = sommes.reduce((acc, o) => acc + o.r, 0);
+    const totS = sommes.reduce((acc, o) => acc + o.s, 0);
+    const targetR = totR / 2, targetS = totS / 2;
+
+    // Chercher une partition valide avec les coupes actuelles
+    let found = null;
+    const m = sommes.length;
+    if (totR % 2 === 0 && totS % 2 === 0 && m <= 22) {
+      const seen = new Set();
+      const queue = [{ idx: 0, r: 0, s: 0, used: [] }];
+      while (queue.length) {
+        const { idx, r, s, used } = queue.shift();
+        if (r === targetR && s === targetS) { found = used; break; }
+        if (idx >= m || r > targetR || s > targetS) continue;
+        const key = idx + ',' + r + ',' + s;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        queue.push({ idx: idx + 1, r, s, used });
+        const nr = r + sommes[idx].r, ns = s + sommes[idx].s;
+        if (nr <= targetR && ns <= targetS) {
+          queue.push({ idx: idx + 1, r: nr, s: ns, used: [...used, idx] });
+        }
+      }
+    }
+
+    let sumA = { r: 0, s: 0 };
+    let sumB = { r: 0, s: 0 };
+    if (found) {
+      for (let ti = 0; ti < m; ti++) {
+        const o = sommes[ti];
+        if (found.includes(ti)) { sumA.r += o.r; sumA.s += o.s; }
+        else { sumB.r += o.r; sumB.s += o.s; }
+      }
+    }
+
+    aRubisEl.textContent = sumA.r;
+    aSaphirEl.textContent = sumA.s;
+    bRubisEl.textContent = sumB.r;
+    bSaphirEl.textContent = sumB.s;
+
+    const nCoupes = coupes.filter(Boolean).length;
+
+    if (found) {
+      cardA.classList.remove('ko'); cardB.classList.remove('ko');
+      cardA.classList.add('ok'); cardB.classList.add('ok');
+      statusA.textContent = '✔ partage équitable';
+      statusB.textContent = '✔ partage équitable';
+      statusA.className = 'status-line status-ok';
+      statusB.className = 'status-line status-ok';
+
+      if (optimalCoupes !== null && nCoupes === optimalCoupes) {
+        messageEl.className = 'message win';
+        messageEl.innerHTML = '🏆 Bravo ! Partage équitable réalisé avec le <b>minimum de coupes</b> (' + nCoupes + ').';
+      } else {
+        messageEl.className = 'message win';
+        messageEl.innerHTML = '✅ Partage équitable ! Mais on peut peut-être faire mieux : le minimum est <b>' + optimalCoupes + '</b> coupe(s).';
+      }
+    } else if (nCoupes > 0) {
+      cardA.classList.remove('ok'); cardB.classList.remove('ok');
+      cardA.classList.add('ko'); cardB.classList.add('ko');
+      statusA.textContent = '✘ pas de partage valide';
+      statusB.textContent = '✘ pas de partage valide';
+      statusA.className = 'status-line status-ko';
+      statusB.className = 'status-line status-ko';
+      messageEl.className = 'message lose';
+      messageEl.innerHTML = '❌ Avec ces ' + nCoupes + ' coupe(s), impossible de partager équitablement les tronçons.';
+    } else {
+      cardA.classList.remove('ok', 'ko'); cardB.classList.remove('ok', 'ko');
+      statusA.textContent = ''; statusB.textContent = '';
+      messageEl.className = 'message neutral';
+      messageEl.innerHTML = 'Cliquez sur les <b>fils dorés</b> pour placer des coupes ✂';
+    }
+  }
+
+  // ---------- Boutons ----------
+  document.getElementById('genererBtn').addEventListener('click', genererCollier);
+  document.getElementById('resetCoupesBtn').addEventListener('click', () => {
+    coupes = new Array(perles.length - 1).fill(false);
+    render();
+  });
+  document.getElementById('autoSolveBtn').addEventListener('click', () => {
+    if (!solutionCombo) {
+      messageEl.className = 'message lose';
+      messageEl.innerHTML = 'Aucune solution minimale n’a été trouvée.';
+      return;
+    }
+    coupes = new Array(perles.length - 1).fill(false);
+    for (const c of solutionCombo) coupes[c] = true;
+    render();
+    messageEl.className = 'message win';
+    messageEl.innerHTML = '✨ Solution minimale appliquée : <b>' + solutionCombo.length + '</b> coupe(s).';
+  });
+
+  // ---------- Démarrage ----------
+  genererCollier();
+})();
+</script>
+</body>
+</html>

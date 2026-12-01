@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le jeu du chocolat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6eee2;color:#36231b;font:1rem/1.55 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:clamp(16px,4vw,44px)}header{margin-bottom:24px}small{letter-spacing:.14em;text-transform:uppercase;color:#76523b;font-weight:700}h1{font:700 clamp(2.6rem,7vw,5rem)/1 Georgia;margin:.2em 0}h2{font:700 1.55rem Georgia;margin:0 0 .6em}p{margin:.45em 0 1em}.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}section{background:#fffcf6;border:1px solid #e4d5c3;border-radius:20px;padding:clamp(14px,3vw,26px);margin-bottom:16px}label{display:block;font-weight:650}input[type=range]{width:100%;accent-color:#774326}button,select{font:inherit;border:1px solid #b79477;border-radius:9px;background:#fff9ef;color:inherit;padding:.45em .7em}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.primary{background:#61351f;color:white;border-color:#61351f}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #147477;outline-offset:3px}.board{display:grid;gap:3px;margin:18px auto;width:100%;max-width:calc(var(--cols) * 64px);background:#3e2419;padding:6px;border-radius:10px}.tile{min-width:0;aspect-ratio:1;border-radius:5px;border:1px solid #aa7452;background:linear-gradient(145deg,#905939,#58311f);box-shadow:inset 0 0 0 3px #ffffff14;padding:0;color:white;display:grid;place-items:center;font-weight:800;font-size:clamp(.55rem,1.55vw,.86rem)}.soap{background:#a2e0d5;color:#143c37;border-color:#d6fff8}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.controls{display:grid;gap:8px}.status{font-weight:750;color:#60402c}.muted{color:#695345;font-size:.9rem}ol{padding-left:1.4em}li{margin-bottom:.45em}a{color:#245b57}[hidden]{display:none!important}@media(max-width:760px){.layout{grid-template-columns:1fr}}
+.board{position:relative}.board-wrap{position:relative}.board-row{display:flex;align-items:center;gap:8px}.board-row .board{min-width:0}.seam{position:absolute;z-index:1;padding:0;border:0;background:transparent;border-radius:0;transform:translate(-50%,-50%)}.seam.horizontal{width:100%;height:14px}.seam.vertical{height:100%;width:14px}.seam:hover,.seam:focus-visible{background:#ffda69b0}.timeline{list-style:none;padding:0}.timeline button{width:100%;text-align:left;display:grid;grid-template-columns:2em 1fr auto;gap:8px;align-items:center}.timeline time{font-size:.78rem;white-space:nowrap}.tabs{margin-bottom:16px}
+.size-grid{position:relative;width:min(100%,560px);aspect-ratio:1;margin:18px auto;background-color:#f0e2d1;background-image:linear-gradient(to right,#ab8b73 1px,transparent 1px),linear-gradient(to top,#ab8b73 1px,transparent 1px);background-size:5% 5%;background-position:left bottom;border:1px solid #ab8b73;touch-action:none;cursor:crosshair}.size-area{position:absolute;bottom:0;left:0;border:2px solid #147477;background:#14747742;pointer-events:none}.size-handle{position:absolute;top:0;right:0;transform:translate(35%,-35%);width:30px;height:30px;padding:0;background:#147477;color:white;border:0;pointer-events:auto;cursor:nesw-resize;touch-action:none}.board.dense{gap:1px}.board.dense .tile{border-radius:2px;font-size:clamp(.32rem,1vw,.64rem)}.board.dense .seam.horizontal{height:8px}.board.dense .seam.vertical{width:8px}
+.size-area{border:0}.size-ruler{position:absolute;pointer-events:auto;cursor:nesw-resize;touch-action:none;color:#4b3517;background:#f8d88a;border:1px solid #99713a;box-shadow:0 2px 4px #49311942;font:700 9px/1 system-ui}.size-ruler.top{bottom:100%;left:0;width:100%;height:21px;border-radius:4px 0 0 4px;background:repeating-linear-gradient(90deg,#745124 0 1px,transparent 1px 100%) left bottom/var(--tick-x) 6px repeat-x,#f8d88a}.size-ruler.right{top:0;left:100%;width:21px;height:100%;border-radius:0 0 4px 4px;background:repeating-linear-gradient(0deg,#745124 0 1px,transparent 1px 100%) left bottom/6px var(--tick-y) repeat-y,#f8d88a}.ruler-label{position:absolute;pointer-events:none}.top .ruler-label{top:2px;transform:translateX(-50%)}.right .ruler-label{right:2px;transform:translateY(50%)}.size-handle{z-index:1;top:-21px;right:-21px;transform:none;width:21px;height:21px;background:#785021;border-radius:0 4px 0 0;font-size:13px}.size-grid{width:min(calc(100% - 42px),560px);margin:32px auto 18px}.soap svg{width:90%;height:90%;display:block}
+.tile.cut-away{opacity:.24;box-shadow:none}
+#groupName{font:inherit;color:inherit;background:#fff9ef;border:1px solid #b79477;border-radius:9px;padding:.45em .7em;margin:0 0 12px;width:min(100%,24rem)}
+</style>
+<main>
+<header><small>Deux joueurs · Situation de recherche</small><h1>Le jeu du chocolat</h1><p>À tour de rôle, coupez la tablette d’un seul trait horizontal ou vertical et prenez le morceau sans savon. Le joueur à qui il ne reste que le savon perd.</p></header>
+<nav class="row tabs" aria-label="Navigation"><button id="gameTab" class="primary" aria-pressed="true">Jeu</button><button id="historyTab" aria-pressed="false">Historique des parties</button></nav>
+<div id="gamePanel">
+<div>
+<section>
+<h2 id="boardTitle">Préparer la tablette</h2>
+<div id="setup">
+<label for="groupName">Nom du groupe</label>
+<input id="groupName" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Groupe 3">
+<div class="row"><button id="size" aria-expanded="false" aria-controls="sizePicker">Choisir la surface</button><output id="sizeLabel"></output></div>
+<div id="sizePicker" hidden>
+<p id="sizeHelp">Saisissez la réglette graduée ou sa poignée ↗ et faites-la glisser pour délimiter la surface. Vous pouvez aussi déplacer la poignée avec les flèches du clavier.</p>
+<div id="sizeGrid" class="size-grid"><div id="sizeArea" class="size-area"><span class="size-ruler top" aria-hidden="true"></span><span class="size-ruler right" aria-hidden="true"></span><button id="sizeHandle" class="size-handle" aria-label="Ajuster la largeur et la hauteur" aria-describedby="sizeHelp">↗</button></div></div>
+<button id="sizeConfirm" class="primary">Valider la surface</button>
+</div>
+<p>Cliquez sur un carreau pour y placer le savon.</p>
+</div>
+<p id="status" class="status" role="status"></p>
+<div class="board-row"><div id="board" class="board" aria-label="Tablette de chocolat"></div><button id="undo" hidden title="Annuler la dernière coupe" aria-label="Annuler la dernière coupe">↶</button></div>
+<button id="start" class="primary">Passer aux coupes</button>
+<div id="play" class="controls" hidden>
+<p>Cliquez entre deux lignes ou deux colonnes pour couper la tablette.</p>
+</div>
+</section>
+<button id="new" hidden>Nouvelle tablette</button>
+</div>
+</div>
+<div id="historyPanel" hidden><section><h2>Parties enregistrées</h2>
+<p class="muted">Les parties sont enregistrées automatiquement dans ce navigateur. Vous pouvez exporter la partie sélectionnée à tout moment.</p>
+<div class="row"><button id="exportHtml" disabled>Exporter toutes les parties en HTML</button><button id="export" disabled>Exporter en texte</button><button id="resetArchive" disabled>Réinitialiser les parties</button></div>
+<p id="notice" class="muted" role="status"></p><ul id="archive"></ul>
+</section>
+<section><h2 id="replayTitle">Partie en cours</h2><p class="muted">Temps écoulé <output id="clock">0:00</output></p><div id="replay" class="controls" hidden>
+<label for="step">Étape <output id="stepCount"></output></label><input id="step" type="range" min="0">
+<div class="row"><button id="first" aria-label="Première action">⏮</button><button id="prev">Précédent</button><button id="auto">Lire</button><button id="next">Suivant</button><label>Vitesse <select id="speed"><option value="fixed">1 s / action</option><option value="1">Temps réel</option><option value="2">×2</option><option value="4">×4</option></select></label></div>
+</div>
+
+<p id="replayStatus" role="status"></p><div id="replayBoard" class="board"></div>
+<h2>Trace chronologique</h2><p class="muted">▦ Taille · ◈ Savon · ↔ / ↕ Coupe · ↶ Annulation · Σ Temps cumulé · Δ Intervalle. Les carreaux estompés ont été retirés.</p>
+<ol id="log" class="timeline"></ol></section></div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const key = 'jeu-du-chocolat-parties-v1';
+let archive = [];
+try { archive = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+let history, started, savedId, viewing = null, index = 0, choices = [], cuts = [], timer = null;
+const dimensions = b => (b.bottom-b.top+1) + ' × ' + (b.right-b.left+1);
+const area = b => (b.bottom-b.top+1)*(b.right-b.left+1);
+const current = () => history[history.length-1];
+const position = s => 'ligne ' + (s.r+1) + ', colonne ' + (s.c+1);
+function record(state, message) { history.push({...state, message, at:Date.now()}); }
+function configure(message, rows, cols, first = false) {
+  const {r,c} = history.length ? current() : {r:0,c:0};
+  const state = {b:{top:0,left:0,bottom:rows-1,right:cols-1},r:Math.min(r,rows-1),c:Math.min(c,cols-1),player:1};
+  if(first) {
+    history.shift();
+    state.startedAt = surfaceStartedAt;
+  }
+  record(state, message + ' · ' + dimensions(state.b) + ' · savon en ' + position(state) + '.');
+  render();
+}
+function fresh() {
+  history = []; surfaceStartedAt = null; cuts = []; started = false; savedId = null;
+  configure('Tablette préparée',7,7);
+  toggleSurface(true);
+}
+function legalCuts({b,r,c}) {
+  const result = [];
+  for(let row=b.top; row<b.bottom; row++) {
+    result.push({axis:'horizontal',line:row-b.top+1,label:'Horizontale entre les lignes '+(row+1)+' et '+(row+2),
+      keep:r<=row ? {...b,bottom:row} : {...b,top:row+1},
+      side:r<=row ? 'en bas' : 'en haut'});
+  }
+  for(let col=b.left; col<b.right; col++) {
+    result.push({axis:'vertical',line:col-b.left+1,label:'Verticale entre les colonnes '+(col+1)+' et '+(col+2),
+      keep:c<=col ? {...b,right:col} : {...b,left:col+1},
+      side:c<=col ? 'à droite' : 'à gauche'});
+  }
+  return result;
+}
+function draw(s, board = $('board'), b = s.b) {
+  const cols = b.right-b.left+1;
+  board.className = 'board' + (cols>12 ? ' dense' : '');
+  board.style.setProperty('--cols', cols);
+  board.style.gridTemplateColumns = 'repeat('+cols+',minmax(0,1fr))';
+  board.replaceChildren();
+  for(let r=b.top;r<=b.bottom;r++) {
+    for(let c=b.left;c<=b.right;c++) {
+      const soap = r===s.r && c===s.c, editable = !started && board === $('board');
+      const tile = document.createElement(editable ? 'button' : 'span');
+      const cutAway = r<s.b.top || r>s.b.bottom || c<s.b.left || c>s.b.right;
+      tile.className = 'tile' + (soap ? ' soap' : '') + (cutAway ? ' cut-away' : '');
+      if(soap) tile.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <ellipse cx="24" cy="36" rx="18" ry="4" fill="#317e76" opacity=".28"/>
+        <g transform="rotate(-12 23 27)">
+          <rect x="5" y="18" width="36" height="19" rx="8" fill="#ba5679" stroke="#823752" stroke-width="1.5"/>
+          <rect x="5" y="14" width="36" height="19" rx="8" fill="#ffc7d7" stroke="#823752" stroke-width="1.5"/>
+          <rect x="12" y="19" width="22" height="9" rx="4.5" fill="none" stroke="#c46a87" stroke-width="1.5"/>
+          <path d="M17 23.5h12" stroke="#fff0f4" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <g fill="#edfffa" stroke="#3e9389" stroke-width="1.2">
+          <circle cx="34" cy="9" r="4"/><circle cx="42" cy="15" r="2.5"/><circle cx="42" cy="5" r="2"/>
+        </g>
+      </svg>`;
+      tile.setAttribute('aria-label', (soap ? 'Savon' : cutAway ? 'Chocolat retiré' : 'Chocolat') + ', ' + position({r,c}));
+      if(editable) {
+        tile.setAttribute('aria-pressed',soap);
+        tile.onclick = () => {
+          if(soap) return;
+          record({...s,r,c}, 'Savon placé en ' + position({r,c}) + '.');
+          render();
+          board.children[r*cols+c].focus();
+        };
+      } else tile.setAttribute('role','img');
+      board.append(tile);
+    }
+  }
+}
+function drawCuts() {
+  const s = current();
+  draw(s);
+  choices.forEach(option => {
+    const seam = document.createElement('button');
+    const horizontal = option.axis === 'horizontal';
+    const fraction = option.line / (horizontal ? s.b.bottom-s.b.top+1 : s.b.right-s.b.left+1);
+    seam.className = 'seam '+option.axis;
+    seam.style.left = horizontal ? '50%' : 'calc(6px + (100% - 12px) * '+fraction+')';
+    seam.style.top = horizontal ? 'calc(6px + (100% - 12px) * '+fraction+')' : '50%';
+    seam.title = option.label;
+    seam.setAttribute('aria-label',option.label);
+    seam.onclick = () => applyCut(option);
+    $('board').append(seam);
+  });
+}
+function render() {
+  const s = current(), ended = area(s.b)===1, playing = started && !ended;
+  $('setup').hidden = started;
+  $('start').hidden = started;
+  $('play').hidden = !playing;
+  $('new').hidden = !started;
+  $('undo').hidden = !started;
+  $('undo').disabled = cuts.length===0;
+  $('export').disabled = surfaceStartedAt === null && viewing === null;
+  $('sizeLabel').value = dimensions(s.b);
+  $('sizeHandle').setAttribute('aria-label','Ajuster la surface · '+$('sizeLabel').value);
+  $('boardTitle').textContent = started ? 'Tablette en jeu' : 'Préparer la tablette';
+  $('status').textContent = !started ? 'Savon en '+position(s) : ended
+    ? 'Le joueur '+s.player+' reçoit le savon. Le joueur '+(3-s.player)+' gagne.'
+    : 'Au joueur '+s.player+' · '+dimensions(s.b);
+  if(playing) {
+    choices = legalCuts(s);
+    drawCuts();
+  } else draw(s);
+  if(!$('sizePicker').hidden) resizeSurface(draftRows,draftCols);
+  saveProgress();
+  $('exportHtml').disabled = !archive.length && surfaceStartedAt===null;
+  updateClock();
+  if(!$('historyPanel').hidden) renderHistory();
+}
+const groupName = () => $('groupName').value.trim();
+const partLabel = part => part.group ? part.group+' · '+part.title : part.title;
+const sessionDate = date => new Intl.DateTimeFormat('fr-CH',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Zurich'}).format(date);
+const actions = () => viewing ? viewing.actions : surfaceStartedAt === null ? [] : history;
+const elapsed = ms => Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
+function updateClock() {
+  const first = viewing?.actions[0];
+  const start = first ? first.startedAt ?? first.at : surfaceStartedAt;
+  const end = viewing ? viewing.actions[index]?.at : started && area(current().b)===1 ? current().at : Date.now();
+  const seconds = Number.isFinite(start) && Number.isFinite(end) ? Math.floor(Math.max(0,end-start)/1000) : 0;
+  $('clock').value = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+function renderHistory() {
+  updateClock();
+  const list=actions(), s=list[index];
+  $('replayTitle').textContent=viewing ? partLabel(viewing) : groupName() ? groupName()+' · Partie en cours' : 'Partie en cours';
+  $('replay').hidden=!s;
+  $('replayStatus').textContent=s ? s.message : 'La trace commence au positionnement de la réglette.';
+  if(!s) {
+    $('replayBoard').replaceChildren();
+    $('log').replaceChildren();
+    return;
+  }
+  $('step').max=list.length-1;
+  $('step').value=index;
+  $('stepCount').value=(index+1)+' / '+list.length;
+  $('first').disabled=$('prev').disabled=index===0;
+  $('next').disabled=index===list.length-1;
+  $('auto').disabled=list.length<2;
+  const start = list.findIndex(action => /^(Début des coupes|Début de la partie ·)/.test(action.message));
+  const outline = start>=0 && index>=start ? list[start].b : s.b;
+  draw(s,$('replayBoard'),outline);
+  $('log').replaceChildren(...list.map((action,i) => {
+    const li=document.createElement('li'), button=document.createElement('button');
+    const number=document.createElement('b'), description=document.createElement('span'), time=document.createElement('time');
+    const symbol=action.message.startsWith('Annulation') ? '↶' : action.message.startsWith('Savon') ? '◈' :
+      action.message.includes('coupe horizontale') ? '↔' : action.message.includes('coupe verticale') ? '↕' :
+      /^(Tablette|Dimensions|Réglette|Surface)/.test(action.message) ? '▦' : '•';
+    number.textContent=i+1;
+    description.textContent=symbol+' '+action.message;
+    time.textContent=action.at ? 'Σ '+elapsed(action.at-(list[0].startedAt ?? list[0].at))+' / Δ '+elapsed(action.at-(list[i-1]?.at ?? list[0].startedAt ?? action.at)) : '—';
+    button.append(number,description,time);
+    if(i===index) {button.className='primary';button.setAttribute('aria-current','step');}
+    button.onclick=()=>{stop();index=i;renderHistory();$('log').children[i].firstChild.focus();};
+    li.append(button);
+    return li;
+  }));
+}
+function stop() {
+  clearTimeout(timer);
+  timer=null;
+  $('auto').textContent='Lire';
+}
+function showHistory(open) {
+  stop();
+  viewing=null;
+  index=0;
+  $('gamePanel').hidden=open;
+  $('historyPanel').hidden=!open;
+  for(const [id,active] of [['gameTab',!open],['historyTab',open]]) {
+    $(id).className=active ? 'primary' : '';
+    $(id).setAttribute('aria-pressed',active);
+  }
+  render();
+}
+$('gameTab').onclick=()=>showHistory(false);
+$('historyTab').onclick=()=>showHistory(true);
+$('undo').onclick=()=>{
+  if(!cuts.length) return;
+  const {before,number}=cuts.pop();
+  record(before,'Annulation de l’action '+number+' · tablette restaurée à '+dimensions(before.b)+' · au joueur '+before.player+'.');
+  render();
+  if(!cuts.length) $('board').children[area(before.b)]?.focus();
+};
+let draftRows, draftCols, surfaceStartedAt;
+function resizeSurface(rows, cols) {
+  draftRows = Math.max(1,Math.min(20,rows));
+  draftCols = Math.max(1,Math.min(20,cols));
+  $('sizeArea').style.width = draftCols*5+'%';
+  $('sizeArea').style.height = draftRows*5+'%';
+  const area = $('sizeArea');
+  area.style.setProperty('--tick-x',100/draftCols+'%');
+  area.style.setProperty('--tick-y',100/draftRows+'%');
+  for(const [ruler,extent,edge] of [[area.children[0],draftCols,'left'],[area.children[1],draftRows,'bottom']]) {
+    ruler.replaceChildren();
+    for(let mark=5;mark<=extent;mark+=5) {
+      const label=document.createElement('span');
+      label.className='ruler-label';
+      label.style[edge]=(mark-.5)*100/extent+'%';
+      label.textContent=mark;
+      ruler.append(label);
+    }
+  }
+  $('sizeLabel').value = draftRows+' × '+draftCols;
+  $('sizeHandle').setAttribute('aria-label','Ajuster la surface · '+$('sizeLabel').value);
+}
+function toggleSurface(open) {
+  $('sizePicker').hidden = !open;
+  $('size').setAttribute('aria-expanded',open);
+  $('start').disabled = open;
+  $('board').parentElement.hidden = open;
+  if(open) {
+    const {b}=current();
+    resizeSurface(b.bottom+1,b.right+1);
+    $('sizeHandle').focus();
+  }
+}
+$('size').onclick = () => {
+  toggleSurface($('sizePicker').hidden);
+  if($('sizePicker').hidden) render();
+};
+const sizeGrid = $('sizeGrid');
+function traceSurface(message, startedAt = Date.now()) {
+  const first = surfaceStartedAt === null;
+  if(first) surfaceStartedAt = startedAt;
+  configure(first ? message+' · début de la partie' : message,draftRows,draftCols,first);
+}
+let dragOrigin;
+sizeGrid.onpointerdown = event => {
+  if(event.button!==0 || dragOrigin || event.target===sizeGrid) return;
+  const rect=sizeGrid.getBoundingClientRect();
+  dragOrigin={id:event.pointerId,x:event.clientX,y:event.clientY,rows:draftRows,cols:draftCols,startedAt:null,
+    cellWidth:rect.width/20,cellHeight:rect.height/20};
+  sizeGrid.setPointerCapture(event.pointerId);
+};
+sizeGrid.onpointermove = event => {
+  const origin=dragOrigin;
+  if(!origin || origin.id!==event.pointerId) return;
+  const rows=draftRows, cols=draftCols;
+  resizeSurface(origin.rows+Math.round((origin.y-event.clientY)/origin.cellHeight),
+    origin.cols+Math.round((event.clientX-origin.x)/origin.cellWidth));
+  if(rows!==draftRows || cols!==draftCols) {
+    origin.startedAt ??= Date.now();
+    if(surfaceStartedAt===null) traceSurface('Réglette positionnée',origin.startedAt);
+  }
+};
+sizeGrid.onlostpointercapture = event => {
+  if(dragOrigin?.id!==event.pointerId) return;
+  const {startedAt}=dragOrigin;
+  dragOrigin=null;
+  if(startedAt!==null && dimensions(current().b)!==draftRows+' × '+draftCols) traceSurface('Réglette positionnée',startedAt);
+};
+$('sizeHandle').onkeydown = event => {
+  const changes={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+  const delta=changes[event.key];
+  if(!delta) return;
+  event.preventDefault();
+  const rows=draftRows, cols=draftCols;
+  resizeSurface(rows+delta[0],cols+delta[1]);
+  if(rows!==draftRows || cols!==draftCols) traceSurface('Réglette positionnée');
+};
+$('sizeConfirm').onclick = () => {
+  toggleSurface(false);
+  traceSurface('Surface validée');
+  $('size').focus();
+};
+$('start').onclick = () => {
+  if(surfaceStartedAt===null) traceSurface('Surface validée');
+  started = true;
+  const s=current();
+  record(s,'Début des coupes · '+dimensions(s.b)+' · savon en '+position(s)+'.');
+  finish();
+  render();
+  if(!$('play').hidden) $('board').children[area(current().b)]?.focus(); else $('new').focus();
+};
+function finish() {
+  const s = current();
+  if(area(s.b)===1) record(s,'Fin de partie · le joueur '+s.player+' reçoit le savon et perd. Le joueur '+(3-s.player)+' gagne.');
+}
+function applyCut(cut) {
+  const s = current();
+  if(!started || area(s.b)===1 || viewing || !choices.includes(cut)) return;
+  cuts.push({before:s,number:history.length+1});
+  record({...s,b:cut.keep,player:3-s.player}, 'Joueur '+s.player+' · coupe '+cut.label.toLowerCase()+' · prend '+(area(s.b)-area(cut.keep))+' carreau(x) '+cut.side+' · reste '+dimensions(cut.keep)+'.');
+  finish();
+  render();
+  if(!$('play').hidden) $('board').children[area(current().b)]?.focus(); else $('undo').focus();
+}
+$('new').onclick = () => {
+  if((!savedId || archive.find(p=>p.id===savedId)?.actions.length!==history.length)
+    && !confirm('Commencer une nouvelle tablette sans enregistrer les dernières actions ?')) return;
+  $('notice').textContent='';
+  fresh();
+  renderArchive();
+};
+function renderArchive() {
+  $('exportHtml').disabled = $('resetArchive').disabled = !archive.length && surfaceStartedAt===null;
+  const live=document.createElement('li'), button=document.createElement('button');
+  button.textContent=groupName() ? 'Relire la partie en cours · '+groupName() : 'Relire la partie en cours';
+  button.onclick=()=>{stop();viewing=null;index=0;render();$('step').focus();};
+  live.append(button);
+  $('archive').replaceChildren(live,...archive.filter(part=>part.id!==savedId).map(part => {
+    const li = document.createElement('li'), button = document.createElement('button');
+    button.textContent = 'Relire · '+partLabel(part);
+    button.onclick = () => {stop();viewing=part;index=0;render();$('step').focus();};
+    li.append(button);
+    return li;
+  }));
+}
+function saveProgress() {
+  const previous=archive.find(p=>p.id===savedId), group=groupName();
+  if(surfaceStartedAt===null || (previous?.actions.at(-1)===current() && previous.group===group)) return;
+  const id = savedId || Date.now()+'-'+Math.random().toString(36).slice(2);
+  const part = {id,group,title:previous?.title || 'Partie '+(archive.length+1)+' · '+sessionDate(new Date(surfaceStartedAt)),actions:history.slice()};
+  const updated = archive.some(p=>p.id===id) ? archive.map(p=>p.id===id ? part : p) : [...archive,part];
+  try {
+    localStorage.setItem(key,JSON.stringify(updated));
+    archive=updated;
+    savedId=id;
+    $('notice').textContent='Partie enregistrée automatiquement dans ce navigateur.';
+    renderArchive();
+  } catch {
+    $('notice').textContent='Ce navigateur bloque l’enregistrement local. Vous pouvez exporter la partie en HTML ou en texte.';
+  }
+}
+$('groupName').oninput=()=>{saveProgress();renderArchive();};
+$('resetArchive').onclick=()=>{
+  if(!confirm('Effacer toutes les parties enregistrées et réinitialiser la tablette en cours ?')) return;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    $('notice').textContent='Le navigateur bloque la suppression de l’historique.';
+    return;
+  }
+  archive=[];
+  $('groupName').value='';
+  $('notice').textContent='Historique réinitialisé.';
+  fresh();
+  showHistory(false);
+  $('sizeHandle').focus();
+  renderArchive();
+};
+$('export').onclick = () => {
+  const actions = viewing ? viewing.actions : history;
+  const transcription = actions.map((action,i) => (i+1)+'. '+action.message).join('\n');
+  download((viewing ? partLabel(viewing) : groupName() || 'Le jeu du chocolat')+'\n\n'+transcription+'\n','text/plain','partie-chocolat.txt');
+};
+function download(content,type,filename) {
+  const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href=url;
+  link.download=filename;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('exportHtml').onclick=()=>{
+  const parts=archive.filter(part=>part.id!==savedId);
+  if(surfaceStartedAt!==null) {
+    const title=archive.find(part=>part.id===savedId)?.title || 'Partie en cours';
+    parts.push({title,group:groupName(),actions:history});
+  }
+  if(!parts.length) return;
+  const data=JSON.stringify(parts).replace(/</g,'\\u003c');
+  const replay=document.querySelector('#historyPanel section:last-child').cloneNode(true);
+  replay.querySelector('#log').replaceChildren();
+  replay.querySelector('#replayBoard').replaceChildren();
+  const style=document.querySelector('style').textContent;
+  const script=[
+    'const parts='+data+', started=true; let viewing=parts[0],index=0,timer=null;',
+    'const $='+$.toString()+';',
+    'const actions='+actions.toString()+';',
+    'const elapsed='+elapsed.toString()+';',
+    'const position='+position.toString()+';',
+    'const partLabel='+partLabel.toString()+';',
+    'function updateClock(){const list=actions();const seconds=Math.floor((list[index].at-(list[0].startedAt??list[0].at))/1000);$(\'clock\').value=Number.isFinite(seconds)?Math.floor(seconds/60)+\':\'+String(seconds%60).padStart(2,\'0\'): \'—\';}',
+    draw.toString(),renderHistory.toString(),stop.toString(),seek.toString(),
+    ...['step','first','prev','next','auto'].map(id=>{
+      const event=id==='step' ? 'oninput' : 'onclick';
+      return '$(\''+id+'\').'+event+'='+$(id)[event].toString()+';';
+    }),
+    "const picker=$('exportedPart');",
+    "picker.replaceChildren(...parts.map((part,i)=>new Option(partLabel(part),i)));",
+    "picker.onchange=()=>{viewing=parts[+picker.value];seek(0);};",
+    'renderHistory();'
+  ].join('\n');
+  download('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Historique · Jeu du chocolat</title><style>'+style+'</style><main><h1>Historique des parties</h1><p><label for="exportedPart">Partie à relire</label><select id="exportedPart"></select></p>'+replay.outerHTML+'</main><script>'+script+'</scr'+'ipt></html>','text/html',exportFilename(parts));
+};
+function exportFilename(parts) {
+  const groups=[...new Set(parts.map(part=>part.group).filter(Boolean))];
+  const label=groups.length===1 ? groups[0] : groups.length>1 ? 'plusieurs-groupes' : '';
+  const slug=label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
+  const date=Object.fromEntries(new Intl.DateTimeFormat('fr-CH',{
+    timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+  }).formatToParts(new Date()).map(({type,value})=>[type,value]));
+  return ['chocolat',slug,date.year+'-'+date.month+'-'+date.day,date.hour+'h'+date.minute+'m'+date.second].filter(Boolean).join('_')+'.html';
+}
+function seek(step) {stop();index=step;renderHistory();}
+$('step').oninput=()=>seek(+$('step').value);
+$('first').onclick=()=>seek(0);
+$('prev').onclick=()=>seek(index-1);
+$('next').onclick=()=>seek(index+1);
+$('auto').onclick=()=>{
+  if(timer!==null) {stop();return;}
+  if(index===actions().length-1) {index=0;renderHistory();}
+  $('auto').textContent='Pause';
+  function advance() {
+    const list=actions();
+    if(index===list.length-1) {stop();return;}
+    const speed=$('speed').value;
+    const delay=list[index+1].at-list[index].at;
+    timer=setTimeout(()=>{index++;renderHistory();advance();},speed==='fixed' || !Number.isFinite(delay) ? 1000 : Math.max(20,delay/+speed));
+  }
+  advance();
+};
+fresh();
+renderArchive();
+setInterval(updateClock,250);
+</script>
+</html>

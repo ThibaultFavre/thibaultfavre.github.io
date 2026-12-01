@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tout blanc tout noir — jeu interactif</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    background: radial-gradient(circle at 50% 0%, #f4f6f8, #dfe3e8 70%);
+    color: #22262a;
+    line-height: 1.6;
+    padding: 2rem 1rem 4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 960px;
+    width: 100%;
+    background: #ffffff;
+    border-radius: 2rem;
+    box-shadow: 0 25px 50px -20px rgba(20, 30, 40, 0.35);
+    padding: 2.5rem 2rem;
+    border: 1px solid #e2e6ea;
+  }
+
+  h1 {
+    font-size: 2.2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #1e2429;
+    border-left: 6px solid #1e2429;
+    padding-left: 1rem;
+    margin-bottom: 0.5rem;
+    font-family: 'Georgia', serif;
+  }
+
+  .subtitle {
+    color: #6a7580;
+    font-style: italic;
+    margin-bottom: 1.5rem;
+    padding-left: 1.2rem;
+    font-size: 1.05rem;
+  }
+
+  .panel {
+    background: #f2f5f8;
+    border: 1px solid #d8dfe6;
+    border-radius: 1.2rem;
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+
+  .panel label {
+    font-weight: 600;
+    color: #33404d;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  input[type="range"] { width: 130px; accent-color: #1e2429; cursor: pointer; }
+
+  .val {
+    font-weight: 700;
+    color: #1e2429;
+    min-width: 2ch;
+    display: inline-block;
+    text-align: center;
+  }
+
+  .btn {
+    background: #ffffff;
+    border: 1px solid #b9c3cd;
+    padding: 0.55rem 1.3rem;
+    border-radius: 40px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #1e2429;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    font-family: inherit;
+  }
+  .btn:hover { background: #e8edf1; border-color: #8e9aa6; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #2b3540, #1a2129);
+    color: #f2f5f8;
+    border-color: #10161b;
+  }
+  .btn-primary:hover { background: linear-gradient(180deg, #3a4652, #232c35); }
+
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  .message {
+    border-radius: 1rem;
+    padding: 1rem 1.5rem;
+    font-weight: 600;
+    text-align: center;
+    font-size: 1.05rem;
+    margin-bottom: 1.2rem;
+    border: 2px solid transparent;
+    transition: all 0.3s;
+  }
+  .message.neutral { background: #eef1f4; color: #48545f; border-color: #d8dfe6; }
+  .message.win     { background: #e3f6e6; color: #226b30; border-color: #7dc98a; box-shadow: 0 0 0 4px rgba(125,201,138,0.15); }
+  .message.info    { background: #e7f0fb; color: #1d4f85; border-color: #94b9e6; }
+
+  .grid-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 1.2rem;
+  }
+
+  .grid {
+    display: grid;
+    gap: 6px;
+    padding: 1rem;
+    background: #dde3e9;
+    border-radius: 1rem;
+    border: 2px dashed #b9c3cd;
+  }
+
+  .tile {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    border: 2px solid #1e2429;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s ease, background 0.2s ease;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18), inset 0 2px 0 rgba(255,255,255,0.35);
+    user-select: none;
+  }
+  .tile:hover { transform: scale(1.05); }
+  .tile:active { transform: scale(0.97); }
+
+  .tile.blanc  { background: linear-gradient(180deg, #ffffff, #e9edf1); }
+  .tile.noir   { background: linear-gradient(180deg, #3a4550, #14191e); }
+
+  .tile.just-flipped { animation: flip 0.35s ease; }
+  @keyframes flip {
+    0%   { transform: rotateY(0deg) scale(1); }
+    50%  { transform: rotateY(90deg) scale(1.1); }
+    100% { transform: rotateY(0deg) scale(1); }
+  }
+
+  @media (max-width: 640px) {
+    .tile { width: 44px; height: 44px; }
+    .grid { gap: 4px; padding: 0.6rem; }
+    h1 { font-size: 1.6rem; }
+  }
+
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+
+  .counter {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    background: #eef1f4; border: 1px solid #d8dfe6;
+    padding: 0.35rem 0.9rem; border-radius: 30px;
+    font-weight: 600; color: #33404d; font-size: 0.95rem;
+  }
+  .counter b { color: #1e2429; font-size: 1.1rem; }
+
+  .actions {
+    display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: center; margin-top: 0.5rem;
+  }
+
+  .legend {
+    display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap;
+    font-size: 0.88rem; color: #5c6873; margin-top: 1rem;
+  }
+  .legend span { display: flex; align-items: center; gap: 0.45rem; }
+  .swatch {
+    width: 18px; height: 18px; border-radius: 4px; border: 2px solid #1e2429; display: inline-block;
+  }
+  .swatch.blanc { background: #ffffff; }
+  .swatch.noir  { background: #14191e; }
+
+  .hint {
+    text-align: center;
+    font-size: 0.88rem;
+    color: #6a7580;
+    margin-top: 0.6rem;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Tout blanc tout noir</h1>
+  <p class="subtitle">Retournez toutes les tuiles face noire visible. Chaque clic retourne la tuile et ses voisines.</p>
+
+  <div class="panel">
+    <label>
+      Largeur
+      <input type="range" id="largeur" min="1" max="7" step="1" value="3">
+      <span class="val" id="largeurVal">3</span>
+    </label>
+    <label>
+      Hauteur
+      <input type="range" id="hauteur" min="1" max="7" step="1" value="3">
+      <span class="val" id="hauteurVal">3</span>
+    </label>
+    <label>
+      <input type="checkbox" id="diagonales"> diagonales (coins)
+    </label>
+    <button class="btn btn-primary" id="nouvelleBtn">🔄 Nouvelle grille</button>
+    <button class="btn" id="resetBtn">↺ Tout remettre à blanc</button>
+  </div>
+
+  <div class="message neutral" id="message">
+    Cliquez sur une tuile pour la retourner avec ses voisines. Objectif : tout noir.
+  </div>
+
+  <div class="grid-zone">
+    <div class="grid" id="grid"></div>
+    <div class="hint">💡 Chaque clic retourne la tuile cliquée et ses voisines (haut, bas, gauche, droite).</div>
+  </div>
+
+  <div class="stats">
+    <span class="counter">Coups joués : <b id="coups">0</b></span>
+    <span class="counter">Solution min. : <b id="solMin">–</b></span>
+    <span class="counter">Taille : <b id="taille">3×3</b></span>
+  </div>
+
+  <div class="legend">
+    <span><span class="swatch blanc"></span> face blanche</span>
+    <span><span class="swatch noir"></span> face noire</span>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="solveurBtn">✨ Montrer une solution minimale</button>
+    <button class="btn" id="melangerBtn">🎲 Mélanger (état aléatoire)</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ---------- État ----------
+  let W = 3, H = 3;
+  let grid = [];          // true = noir, false = blanc
+  let coups = 0;
+  let solution = null;    // tableau de positions (r,c) à cliquer, ou null
+  let diagonales = false;
+  let history = [];       // pour éventuel undo (non exposé, mais utile)
+  let locked = false;     // verrouillage pendant animation
+
+  // ---------- DOM ----------
+  const gridEl = document.getElementById('grid');
+  const messageEl = document.getElementById('message');
+  const coupsEl = document.getElementById('coups');
+  const solMinEl = document.getElementById('solMin');
+  const tailleEl = document.getElementById('taille');
+  const largeurInput = document.getElementById('largeur');
+  const hauteurInput = document.getElementById('hauteur');
+  const largeurVal = document.getElementById('largeurVal');
+  const hauteurVal = document.getElementById('hauteurVal');
+  const diagonalesChk = document.getElementById('diagonales');
+
+  largeurInput.addEventListener('input', () => { largeurVal.textContent = largeurInput.value; });
+  hauteurInput.addEventListener('input', () => { hauteurVal.textContent = hauteurInput.value; });
+  diagonalesChk.addEventListener('change', () => { diagonales = diagonalesChk.checked; recalculerSolution(); });
+
+  // ---------- Construction de la grille ----------
+  function nouvelleGrille(w, h) {
+    W = w; H = h;
+    grid = Array.from({ length: H }, () => Array(W).fill(false)); // tout blanc
+    coups = 0;
+    history = [];
+    recalculerSolution();
+    render();
+    messageEl.className = 'message neutral';
+    messageEl.innerHTML = 'Grille ' + W + '×' + H + '. Cliquez pour retourner les tuiles. Objectif : tout noir.';
+  }
+
+  // ---------- Rendu ----------
+  function render(animatedTiles) {
+    gridEl.style.gridTemplateColumns = 'repeat(' + W + ', 1fr)';
+    gridEl.innerHTML = '';
+    for (let r = 0; r < H; r++) {
+      for (let c = 0; c < W; c++) {
+        const t = document.createElement('div');
+        t.className = 'tile ' + (grid[r][c] ? 'noir' : 'blanc');
+        if (animatedTiles && animatedTiles.some(([rr, cc]) => rr === r && cc === c)) {
+          t.classList.add('just-flipped');
+        }
+        t.dataset.r = r;
+        t.dataset.c = c;
+        t.addEventListener('click', () => clic(r, c));
+        gridEl.appendChild(t);
+      }
+    }
+    tailleEl.textContent = W + '×' + H;
+    coupsEl.textContent = coups;
+    solMinEl.textContent = solution ? solution.length : (estResolvable() ? '?' : '∞');
+    updateMessage();
+  }
+
+  // ---------- Voisins retournés par un clic en (r,c) ----------
+  function voisins(r, c) {
+    const res = [[r, c]];
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    if (diagonales) dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < H && nc >= 0 && nc < W) res.push([nr, nc]);
+    }
+    return res;
+  }
+
+  // ---------- Appliquer un clic ----------
+  function appliquer(r, c) {
+    for (const [nr, nc] of voisins(r, c)) {
+      grid[nr][nc] = !grid[nr][nc];
+    }
+  }
+
+  function clic(r, c) {
+    if (locked) return;
+    const flippees = voisins(r, c);
+    appliquer(r, c);
+    coups++;
+    history.push([r, c]);
+    render(flippees);
+  }
+
+  // ---------- Vérifier victoire ----------
+  function estGagne() {
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!grid[r][c]) return false;
+    return true;
+  }
+
+  function estResolvable() {
+    return solution !== null;
+  }
+
+  // ---------- Mise à jour du message ----------
+  function updateMessage() {
+    if (estGagne()) {
+      messageEl.className = 'message win';
+      let msg = '🏆 Bravo ! Toutes les tuiles sont noires en <b>' + coups + '</b> coup(s).';
+      if (solution && coups === solution.length) {
+        msg += ' C’est le <b>minimum</b> !';
+      } else if (solution) {
+        msg += ' Le minimum est ' + solution.length + ' coup(s).';
+      }
+      messageEl.innerHTML = msg;
+    } else if (solution === null) {
+      messageEl.className = 'message info';
+      messageEl.innerHTML = '⚠️ Cette configuration n’est <b>pas résolvable</b> (parité). Essayez une autre grille.';
+    } else {
+      messageEl.className = 'message neutral';
+      messageEl.innerHTML = 'Objectif : tout noir. Solution minimale : <b>' + solution.length + '</b> coup(s).';
+    }
+  }
+
+  // ---------- Solveur GF(2) : nombre minimal de clics pour tout noircir ----------
+  // Chaque clic = un vecteur sur GF(2). On cherche x tel que A·x = b (mod 2),
+  // où b est l'état initial (blanc=0, noir=1) et A la matrice des effets.
+  // On minimise le poids de x (nombre de clics).
+  function recalculerSolution() {
+    diagonales = diagonalesChk.checked;
+    const N = W * H;
+    const b = [];
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+      b.push(grid[r][c] ? 0 : 1); // 1 si blanc à changer
+    }
+    const A = Array.from({ length: N }, () => Array(N).fill(0));
+    for (let r = 0; r < H; r++) {
+      for (let c = 0; c < W; c++) {
+        const j = r * W + c;
+        for (const [nr, nc] of voisins(r, c)) {
+          const i = nr * W + nc;
+          A[i][j] = 1;
+        }
+      }
+    }
+    const sol = resoudreGF2(A, b, N);
+    if (sol === null) { solution = null; return; }
+    solution = sol.map(i => [Math.floor(i / W), i % W]);
+  }
+
+  // Résolution GF(2) avec pivot de Gauss, puis énumération des solutions libres
+  function resoudreGF2(A, b, N) {
+    const M = A.map((row, i) => [...row, b[i]]);
+    const pivotCols = [];
+    let row = 0;
+    for (let col = 0; col < N && row < N; col++) {
+      let sel = -1;
+      for (let r = row; r < N; r++) if (M[r][col] === 1) { sel = r; break; }
+      if (sel === -1) continue;
+      [M[row], M[sel]] = [M[sel], M[row]];
+      for (let r = 0; r < N; r++) {
+        if (r !== row && M[r][col] === 1) {
+          for (let k = col; k <= N; k++) M[r][k] ^= M[row][k];
+        }
+      }
+      pivotCols.push(col);
+      row++;
+    }
+    for (let r = row; r < N; r++) {
+      let allZero = true;
+      for (let c = 0; c < N; c++) if (M[r][c] === 1) { allZero = false; break; }
+      if (allZero && M[r][N] === 1) return null;
+    }
+    const libres = [];
+    for (let c = 0; c < N; c++) if (!pivotCols.includes(c)) libres.push(c);
+    const x0 = Array(N).fill(0);
+    for (let i = 0; i < pivotCols.length; i++) {
+      const col = pivotCols[i];
+      x0[col] = M[i][N];
+    }
+    const base = [];
+    for (const freeCol of libres) {
+      const v = Array(N).fill(0);
+      v[freeCol] = 1;
+      for (let i = 0; i < pivotCols.length; i++) {
+        const col = pivotCols[i];
+        v[col] = M[i][freeCol];
+      }
+      base.push(v);
+    }
+    const nbLibres = libres.length;
+    if (nbLibres > 20) {
+      return x0.map((v, i) => v ? i : -1).filter(i => i >= 0);
+    }
+    const total = 1 << nbLibres;
+    let meilleur = null;
+    let meilleurPoids = Infinity;
+    for (let mask = 0; mask < total; mask++) {
+      const x = [...x0];
+      for (let k = 0; k < nbLibres; k++) {
+        if ((mask >> k) & 1) {
+          for (let i = 0; i < N; i++) x[i] ^= base[k][i];
+        }
+      }
+      const poids = x.reduce((a, v) => a + v, 0);
+      if (poids < meilleurPoids) {
+        meilleurPoids = poids;
+        meilleur = x;
+      }
+    }
+    return meilleur.map((v, i) => v ? i : -1).filter(i => i >= 0);
+  }
+
+  // ---------- Boutons ----------
+  document.getElementById('nouvelleBtn').addEventListener('click', () => {
+    nouvelleGrille(parseInt(largeurInput.value, 10), parseInt(hauteurInput.value, 10));
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    grid = Array.from({ length: H }, () => Array(W).fill(false));
+    coups = 0;
+    history = [];
+    recalculerSolution();
+    render();
+  });
+
+  document.getElementById('melangerBtn').addEventListener('click', () => {
+    // État aléatoire mais résolvable : partir de tout noir et appliquer des clics aléatoires
+    grid = Array.from({ length: H }, () => Array(W).fill(true));
+    const nb = Math.floor(Math.random() * (W * H)) + 1;
+    for (let i = 0; i < nb; i++) {
+      const r = Math.floor(Math.random() * H);
+      const c = Math.floor(Math.random() * W);
+      appliquer(r, c);
+    }
+    coups = 0;
+    history = [];
+    recalculerSolution();
+    render();
+    messageEl.className = 'message neutral';
+    messageEl.innerHTML = 'Nouvel état mélangé. À vous de jouer !';
+  });
+
+  document.getElementById('solveurBtn').addEventListener('click', () => {
+    recalculerSolution();
+    if (!solution) {
+      messageEl.className = 'message info';
+      messageEl.innerHTML = '⚠️ Cette configuration n’est pas résolvable.';
+      return;
+    }
+    // Appliquer la solution (état actuel → tout noir) avec 1 seconde entre chaque coup
+    locked = true;
+    const aAppliquer = [...solution];
+    let i = 0;
+    function step() {
+      if (i >= aAppliquer.length) {
+        locked = false;
+        coups += aAppliquer.length;
+        render();
+        messageEl.className = 'message win';
+        messageEl.innerHTML = '✨ Solution appliquée en <b>' + aAppliquer.length + '</b> coup(s) — c’est le minimum.';
+        return;
+      }
+      const [r, c] = aAppliquer[i];
+      appliquer(r, c);
+      coups++;
+      const fl = voisins(r, c);
+      i++;
+      render(fl);
+      // Délai d'1 seconde entre chaque coup
+      setTimeout(step, 1000);
+    }
+    step();
+  });
+
+  // ---------- Démarrage ----------
+  nouvelleGrille(3, 3);
+})();
+</script>
+</body>
+</html>
